@@ -58,7 +58,7 @@ async function skip() {
       </div>
 
       <div v-if="notes" class="mx-5 mt-4">
-        <div class="mb-1.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Novidades') }}</div>
+        <div class="mb-1.5 text-xs font-semibold text-zinc-500">{{ tr('Novidades') }}</div>
         <pre class="max-h-52 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-sans text-xs leading-relaxed whitespace-pre-wrap text-zinc-300 select-text">{{ notes }}</pre>
       </div>
 

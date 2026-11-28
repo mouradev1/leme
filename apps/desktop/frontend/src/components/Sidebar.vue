@@ -9,6 +9,7 @@ import { loginNeeded, stateLabel, useRancher } from '@/stores/rancher'
 import { errMsg } from '@/lib/bridge'
 import { clusterBg, clusterInitials, clusterLabel, isProd, isReadOnly } from '@/lib/guard'
 import { donate } from '@/lib/donate'
+import { sortKinds } from '@/lib/kinds'
 import { AppVersion, ApproveExec } from '../../wailsjs/go/api/ClusterAPI'
 import type { NavigateTarget, View } from '@/lib/types'
 import { objects, togglePin, type ObjRef } from '@/lib/recents'
@@ -29,6 +30,37 @@ const ranchers = useRancher()
 onMounted(ranchers.load)
 const rancherOf = (c: cluster.ContextInfo) => ranchers.serverOf(c.source)
 const needLogin = computed(() => loginNeeded(error.value))
+
+// Connecting: show how long it's taking and what is probably happening.
+const connectSecs = ref(0)
+let connectTimer = 0
+watch(connecting, (name) => {
+  clearInterval(connectTimer)
+  connectSecs.value = 0
+  if (name) connectTimer = window.setInterval(() => connectSecs.value++, 1000)
+})
+const connectInfo = computed(() => {
+  const name = connecting.value
+  if (!name) return null
+  const c = contexts.value.find((x) => x.name === name)
+  const r = c ? rancherOf(c) : undefined
+  const secs = connectSecs.value
+  let hint = ''
+  if (r) hint = tr('Pelo Rancher {a}.', { a: r.name })
+  else if (c?.auth.startsWith('exec:')) hint = tr('Se abrir uma página de login no navegador, conclua lá ({a}).', { a: c.auth.slice(5) })
+  if (secs >= 10) hint = tr('O cluster ainda não respondeu: confira a VPN ou a rede.')
+  return { label: clusterLabel(name), secs, hint }
+})
+// Coffee tooltip: drawn on <body> so the sidebar edge doesn't clip it, kept inside the window.
+const coffeeTip = ref<{ left: number; bottom: number } | null>(null)
+function showCoffeeTip(e: MouseEvent) {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const width = 224
+  coffeeTip.value = {
+    left: Math.max(8, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - 8)),
+    bottom: window.innerHeight - r.top + 6,
+  }
+}
 // Plain connection errors go away on their own after a few seconds (the
 // interactive ones, Rancher login and command approval, stay until answered).
 const networkHint = computed(() => /i\/o timeout|deadline exceeded|no such host|connection refused|network is unreachable/i.test(error.value))
@@ -112,15 +144,7 @@ async function loginAndRetry() {
 }
 
 // Conventional ordering inside sections; anything else follows alphabetically.
-const ORDER = [
-  'Pod', 'Deployment', 'DaemonSet', 'StatefulSet', 'ReplicaSet', 'Job', 'CronJob',
-  'ConfigMap', 'Secret', 'ResourceQuota', 'LimitRange', 'HorizontalPodAutoscaler', 'PodDisruptionBudget',
-  'Service', 'Endpoints', 'EndpointSlice', 'Ingress', 'IngressClass', 'NetworkPolicy',
-  'PersistentVolumeClaim', 'PersistentVolume', 'StorageClass',
-  'ServiceAccount', 'ClusterRole', 'Role', 'ClusterRoleBinding', 'RoleBinding',
-]
-const rank = (k: resources.Kind) => (ORDER.indexOf(k.kind) + 1 || 999)
-const sorted = (ks: resources.Kind[]) => [...ks].sort((a, b) => rank(a) - rank(b) || a.kind.localeCompare(b.kind))
+const sorted = sortKinds
 
 // Single-kind sections render as direct links (Nodes, Namespaces, Events).
 const LEAF = new Set(['Nodes', 'Namespaces', 'Events'])
@@ -203,10 +227,10 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
 </script>
 
 <template>
-  <aside class="flex w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-925 text-[13px] select-none">
+  <aside class="flex w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-925 text-[0.8125rem] select-none">
     <!-- Clusters -->
     <div class="flex items-center px-3 pt-3 pb-1.5">
-      <button class="flex items-center gap-1 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase hover:text-zinc-300" @click="clusterOpen = !clusterOpen">
+      <button class="flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-300" @click="clusterOpen = !clusterOpen">
         <Icon name="chevron" :size="12" class="transition-transform" :class="clusterOpen && 'rotate-90'" /> {{ tr('Clusters') }}
       </button>
       <button
@@ -228,13 +252,13 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
         :title="tr('Trocar de cluster (botão direito: desconectar)')" @click="switcherOpen = !switcherOpen"
         @contextmenu.prevent="emit('clusterMenu', $event, active)"
       >
-        <span class="relative grid h-7 w-7 shrink-0 place-items-center rounded-md text-[11px] font-bold text-white" :class="isProd(active) && 'ring-2 ring-rose-600 ring-offset-1 ring-offset-zinc-925'" :style="{ background: clusterBg(active) }">
+        <span class="relative grid h-7 w-7 shrink-0 place-items-center rounded-md text-[0.6875rem] font-bold text-white" :class="isProd(active) && 'ring-2 ring-rose-600 ring-offset-1 ring-offset-zinc-925'" :style="{ background: clusterBg(active) }">
           {{ clusterInitials(active) }}
           <span class="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full border-2 border-zinc-925 bg-emerald-400" />
         </span>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-zinc-100" :title="active">{{ clusterLabel(active) }}</span>
-          <span class="block truncate text-[11px] text-zinc-500">{{ activeCtx?.auth }} · {{ contexts.length }} clusters</span>
+          <span class="block truncate text-[0.6875rem] text-zinc-500">{{ activeCtx?.auth }} · {{ contexts.length }} clusters</span>
         </span>
         <Icon name="swap" :size="14" class="text-zinc-500" />
       </button>
@@ -253,7 +277,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
             :class="c.name === active && 'text-sky-300'" @click="pick(c.name)"
             @contextmenu.prevent="switcherOpen = false; emit('clusterMenu', $event, c.name)"
           >
-            <span class="relative grid h-5 w-5 shrink-0 place-items-center rounded text-[9px] font-bold text-white" :style="{ background: clusterBg(c.name) }">
+            <span class="relative grid h-5 w-5 shrink-0 place-items-center rounded text-[0.5625rem] font-bold text-white" :style="{ background: clusterBg(c.name) }">
               {{ clusterInitials(c.name) }}
               <span v-if="c.connected" class="absolute -right-0.5 -bottom-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400" />
             </span>
@@ -267,7 +291,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
     </div>
 
     <!-- List: every cluster -->
-    <div v-show="clusterOpen && !compact" class="max-h-52 overflow-auto px-1.5 pb-2">
+    <div v-show="clusterOpen && !compact" class="overflow-auto px-1.5 pb-2" :class="active ? 'max-h-52' : 'min-h-0 flex-1'">
       <button
         v-for="c in contexts" :key="c.name"
         class="group relative flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-zinc-800/70"
@@ -277,16 +301,16 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
       >
         <span v-if="isProd(c.name)" class="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-rose-500" :title="tr('Cluster de produção')" />
         <span
-          class="relative grid h-6 w-6 shrink-0 place-items-center rounded-md text-[10px] font-bold text-white"
+          class="relative grid h-6 w-6 shrink-0 place-items-center rounded-md text-[0.625rem] font-bold text-white"
           :style="{ background: clusterBg(c.name) }"
         >
           {{ clusterInitials(c.name) }}
           <span v-if="c.connected" class="absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full border-2 border-zinc-925 bg-emerald-400" />
         </span>
         <span class="min-w-0 flex-1 truncate">{{ clusterLabel(c.name) }}</span>
-        <span v-if="isReadOnly(c.name)" class="shrink-0 rounded bg-zinc-800 px-1 text-[9px] tracking-wide text-zinc-400 uppercase" :title="tr('Somente leitura: nada pode ser alterado')">{{ tr('leitura') }}</span>
+        <span v-if="isReadOnly(c.name)" class="shrink-0 rounded bg-zinc-800 px-1 text-[0.5625rem] text-zinc-400" :title="tr('Somente leitura: nada pode ser alterado')">{{ tr('leitura') }}</span>
         <span
-          v-if="rancherOf(c)" class="shrink-0 rounded px-1 text-[9px] tracking-wide uppercase"
+          v-if="rancherOf(c)" class="shrink-0 rounded px-1 text-[0.5625rem]"
           :class="rancherOf(c)!.state === 'ok' ? 'bg-zinc-800 text-zinc-500' : 'bg-amber-500/15 text-amber-300'"
           :title="`Rancher ${rancherOf(c)!.name}: ${tr(stateLabel[rancherOf(c)!.state] ?? rancherOf(c)!.state)}`"
         >{{ tr('rancher') }}</span>
@@ -295,6 +319,14 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
       <p v-if="!contexts.length" class="px-2 py-2 text-xs text-zinc-500">
         {{ tr('Nenhum context.') }} <button class="text-sky-400 hover:underline" @click="emit('addKubeconfig')">{{ tr('Adicionar kubeconfig') }}</button>
       </p>
+    </div>
+    <div v-if="connectInfo" class="mx-3 mb-2 rounded-md border border-zinc-800 bg-zinc-900 p-2 text-xs text-zinc-300">
+      <div class="flex items-center gap-2">
+        <span class="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
+        <span class="min-w-0 flex-1 truncate">{{ tr('Conectando em {a}…', { a: connectInfo.label }) }}</span>
+        <span class="shrink-0 text-zinc-500 tabular-nums">{{ connectInfo.secs }}s</span>
+      </div>
+      <p v-if="connectInfo.hint" class="mt-1 text-zinc-500" :class="connectInfo.secs >= 10 && 'text-amber-300'">{{ connectInfo.hint }}</p>
     </div>
     <div
       v-if="rancherBanner" class="mx-3 mb-2 rounded-md border p-2 text-xs"
@@ -322,7 +354,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
     </div>
     <div v-else-if="execAsk" class="mx-3 mb-2 rounded-md border border-amber-900/60 bg-amber-950/40 p-2 text-xs text-amber-200">
       {{ tr('O kubeconfig de') }} <b>{{ execAsk.context }}</b> {{ tr('quer executar este comando para obter credenciais:') }}
-      <code class="mt-1 block rounded bg-black/40 px-1.5 py-1 font-mono text-[11px] break-all text-zinc-100 select-text">{{ execAsk.command }}</code>
+      <code class="mt-1 block rounded bg-black/40 px-1.5 py-1 font-mono text-[0.6875rem] break-all text-zinc-100 select-text">{{ execAsk.command }}</code>
       <p class="mt-1 text-amber-200/80">{{ tr('Permita só se você reconhece o comando (ex.: aws, kubelogin, gke-gcloud-auth-plugin). A permissão vale para este comando exato.') }}</p>
       <div class="mt-1.5 flex gap-2">
         <button class="rounded bg-sky-600 px-2 py-0.5 font-medium text-white hover:bg-sky-500" @click="allowExec">{{ tr('Permitir e conectar') }}</button>
@@ -340,14 +372,14 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
     <!-- Navigation -->
     <template v-if="active">
       <div v-if="pinnedObjs.length || recentObjs.length" class="border-t border-zinc-800/80 px-1.5 pt-2 pb-1">
-        <button class="flex w-full items-center gap-1 px-2 pb-1 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase hover:text-zinc-300" @click="quickOpen = !quickOpen">
+        <button class="flex w-full items-center gap-1 px-2 pb-1 text-xs font-semibold text-zinc-500 hover:text-zinc-300" @click="quickOpen = !quickOpen">
           <Icon :name="quickOpen ? 'collapse' : 'chevron'" :size="10" /> {{ tr('Fixados e recentes') }}
         </button>
         <template v-if="quickOpen">
           <div v-for="o in pinnedObjs" :key="`p${o.kind}${o.namespace}${o.name}`" class="group flex items-center gap-2 rounded-md px-2 py-1 text-xs hover:bg-zinc-800/70">
             <Icon name="pin" :size="11" class="shrink-0 text-amber-300" />
             <button class="min-w-0 flex-1 truncate text-left text-zinc-200" :title="`${o.kind} ${o.namespace ? o.namespace + '/' : ''}${o.name}`" @click="openObj(o)">{{ o.name }}</button>
-            <span class="shrink-0 text-[10px] text-zinc-600">{{ o.kind }}</span>
+            <span class="shrink-0 text-[0.625rem] text-zinc-600">{{ o.kind }}</span>
             <button class="hidden shrink-0 text-zinc-500 group-hover:block hover:text-zinc-200" :title="tr('Desafixar')" @click="togglePin(active, o)"><Icon name="close" :size="10" /></button>
           </div>
           <button
@@ -357,7 +389,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
           >
             <Icon name="refresh" :size="11" class="shrink-0 text-zinc-600" />
             <span class="min-w-0 flex-1 truncate text-zinc-400">{{ o.name }}</span>
-            <span class="shrink-0 text-[10px] text-zinc-600">{{ o.kind }}</span>
+            <span class="shrink-0 text-[0.625rem] text-zinc-600">{{ o.kind }}</span>
           </button>
         </template>
       </div>
@@ -377,7 +409,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
             :class="isActive(k) && 'bg-sky-500/15 text-sky-200'" @click="go(k, $event)" @auxclick="go(k, $event)"
           >
             <span class="min-w-0 flex-1 truncate">{{ k.kind }}</span>
-            <span class="truncate text-[10px] text-zinc-600">{{ k.group || 'core' }}</span>
+            <span class="truncate text-[0.625rem] text-zinc-600">{{ k.group || 'core' }}</span>
           </button>
           <p v-if="!matches.length" class="px-2 py-2 text-xs text-zinc-500">{{ tr('Nada encontrado.') }}</p>
         </template>
@@ -401,7 +433,7 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
               <button class="nav-item" @click="toggle(s.name)">
                 <Icon name="chevron" :size="12" class="-ml-1 text-zinc-500 transition-transform" :class="open.has(s.name) && 'rotate-90'" />
                 <Icon :name="s.name" /> {{ s.name }}
-                <span v-if="s.name === 'Custom Resources'" class="ml-auto text-[10px] text-zinc-600">{{ s.groups.length }}</span>
+                <span v-if="s.name === 'Custom Resources'" class="ml-auto text-[0.625rem] text-zinc-600">{{ s.groups.length }}</span>
               </button>
               <div v-if="open.has(s.name)" class="ml-[22px] border-l border-zinc-800 pl-1.5">
                 <button
@@ -434,34 +466,37 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
               </div>
               <button class="nav-item" :class="view?.type === 'portforwards' && 'nav-active'" @click="nav({ type: 'portforwards' }, $event)" @auxclick="nav({ type: 'portforwards' }, $event)">
                 <Icon name="forward" /> {{ tr('Port Forwards') }}
-                <span v-if="forwards.length" class="ml-auto rounded-full bg-sky-500/15 px-1.5 text-[10px] text-sky-300">{{ forwards.length }}</span>
+                <span v-if="forwards.length" class="ml-auto rounded-full bg-sky-500/15 px-1.5 text-[0.625rem] text-sky-300">{{ forwards.length }}</span>
               </button>
             </div>
           </template>
 
-          <button class="mt-2 flex items-center gap-1.5 px-2 text-[11px] text-zinc-600 hover:text-zinc-300" :title="tr('Recarregar lista de tipos (após instalar CRDs)')" @click="store.refreshCatalog()">
+          <button class="mt-2 flex items-center gap-1.5 px-2 text-[0.6875rem] text-zinc-600 hover:text-zinc-300" :title="tr('Recarregar lista de tipos (após instalar CRDs)')" @click="store.refreshCatalog()">
             <Icon name="refresh" :size="12" /> {{ tr('redescobrir tipos') }}
           </button>
         </template>
       </nav>
     </template>
-    <div v-else class="flex-1" />
+    <div v-else-if="!clusterOpen || compact" class="flex-1" /><!-- no cluster open: the list above fills the height -->
 
     <!-- Theme -->
     <div class="flex items-center gap-2 border-t border-zinc-800/80 px-3 py-2">
-      <button class="min-w-0 truncate text-left text-[11px] whitespace-nowrap text-zinc-500 hover:text-zinc-200" :title="tr('Verificar atualizações')" @click="emit('checkUpdate')">
+      <button class="min-w-0 truncate text-left text-[0.6875rem] whitespace-nowrap text-zinc-500 hover:text-zinc-200" :title="tr('Verificar atualizações')" @click="emit('checkUpdate')">
         {{ tr('Leme') }} <span class="font-mono">{{ version === 'dev' ? 'dev' : `v${version}` }}</span>
         <span v-if="updateAvailable" class="ml-1 rounded-full bg-sky-500/15 px-1.5 text-sky-300">{{ tr('nova versão') }}</span>
       </button>
       <button
-        class="group/coffee relative ml-auto grid h-6 w-6 shrink-0 place-items-center rounded text-amber-400 hover:bg-amber-500/15 hover:text-amber-300"
-        :aria-label="tr('Pague um café')" @click="donate"
+        class="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded text-amber-400 hover:bg-amber-500/15 hover:text-amber-300"
+        :aria-label="tr('Pague um café')" @click="donate" @mouseenter="showCoffeeTip" @mouseleave="coffeeTip = null"
       >
         <Icon name="coffee" :size="14" />
-        <span
-          class="pointer-events-none absolute right-0 bottom-full mb-1.5 hidden w-max max-w-56 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-left text-[11px] leading-snug text-zinc-100 shadow-lg group-hover/coffee:block"
-        ><b class="font-medium text-amber-300">{{ tr('Pague um café') }}</b><br />{{ tr('O Leme é gratuito e open source. Um café ajuda a manter o desenvolvimento.') }}</span>
       </button>
+      <Teleport to="body">
+        <div
+          v-if="coffeeTip" class="pointer-events-none fixed z-[80] w-56 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs leading-snug text-zinc-100 shadow-lg"
+          :style="{ left: `${coffeeTip.left}px`, bottom: `${coffeeTip.bottom}px` }"
+        ><b class="font-medium text-amber-300">{{ tr('Pague um café') }}</b><br />{{ tr('O Leme é gratuito e open source. Um café ajuda a manter o desenvolvimento.') }}</div>
+      </Teleport>
       <button class="grid h-6 w-6 place-items-center rounded text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200" :title="tr('Ajustes')" @click="emit('settings')">
         <Icon name="sliders" :size="13" />
       </button>

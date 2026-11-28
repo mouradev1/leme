@@ -31,7 +31,7 @@ const style = computed(() => {
 <template>
   <Teleport to="body">
     <div ref="root" class="fixed z-[60] overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/95 py-1 text-xs shadow-2xl shadow-black/60 backdrop-blur" :style="style">
-      <div v-if="title" class="truncate border-b border-zinc-800 px-3 pt-1 pb-2 text-[11px] text-zinc-500">{{ title }}</div>
+      <div v-if="title" class="truncate border-b border-zinc-800 px-3 pt-1 pb-2 text-[0.6875rem] text-zinc-500">{{ title }}</div>
       <template v-for="it in items" :key="it.value">
         <div v-if="it.separatorBefore" class="my-1 border-t border-zinc-800" />
         <button

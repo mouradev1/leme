@@ -108,7 +108,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
         </button>
         <span class="prop-v">
           <template v-if="!open.has('tol')">{{ details.tolerations.length }}</template>
-          <span v-else class="flex flex-col gap-1"><span v-for="t in details.tolerations" :key="t" class="font-mono text-[11px]">{{ t }}</span></span>
+          <span v-else class="flex flex-col gap-1"><span v-for="t in details.tolerations" :key="t" class="font-mono text-[0.6875rem]">{{ t }}</span></span>
         </span>
       </div>
       <div v-if="details.nodeSelector && Object.keys(details.nodeSelector).length" class="prop border-none">
@@ -120,7 +120,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
     <!-- Volumes -->
     <section v-if="(details.volumes ?? []).length" class="border-b border-zinc-800/70 px-4 py-3">
       <button class="flex w-full items-center gap-2 text-sm font-semibold text-zinc-100" @click="toggle('vol')">
-        {{ tr('Volumes') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[10px] font-normal text-zinc-400">{{ details.volumes.length }}</span>
+        {{ tr('Volumes') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[0.625rem] font-normal text-zinc-400">{{ details.volumes.length }}</span>
         <Icon name="chevron" :size="12" class="ml-auto text-zinc-500 transition-transform" :class="open.has('vol') && 'rotate-90'" />
       </button>
       <ul v-if="open.has('vol')" class="mt-2 space-y-1">
@@ -151,7 +151,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
           </select>
         </div>
       </div>
-      <p class="mb-3 text-[11px] text-zinc-500">
+      <p class="mb-3 text-[0.6875rem] text-zinc-500">
         {{ tr('Métricas do Kubernetes Metrics Server, coletadas a cada 15s desde que o painel foi aberto nesta sessão.') }}
         <span v-if="metricsError" class="block text-amber-300/90">{{ metricsError }}</span>
       </p>
@@ -159,9 +159,9 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
       <article v-for="c in containers" :key="c.name" class="mb-4 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
         <header class="flex items-center gap-2 border-b border-zinc-800/80 px-3 py-2">
           <span class="h-2.5 w-2.5 rounded-[3px]" :class="dot(c)" />
-          <span class="font-mono text-[13px] text-zinc-100">{{ c.name }}</span>
+          <span class="font-mono text-[0.8125rem] text-zinc-100">{{ c.name }}</span>
           <span v-if="c.init" class="chip">{{ tr('init') }}</span>
-          <span v-if="c.restartCount" class="rounded-full bg-amber-500/15 px-1.5 text-[10px] text-amber-300" :title="tr('{a} reinício(s)', { a: c.restartCount })">{{ c.restartCount }} {{ c.restartCount === 1 ? tr('reinício') : tr('reinícios') }}</span>
+          <span v-if="c.restartCount" class="rounded-full bg-amber-500/15 px-1.5 text-[0.625rem] text-amber-300" :title="tr('{a} reinício(s)', { a: c.restartCount })">{{ c.restartCount }} {{ c.restartCount === 1 ? tr('reinício') : tr('reinícios') }}</span>
           <span class="ml-auto flex gap-1">
             <button class="mini" @click="emit('container', 'logs', c.name)">{{ tr('Logs') }}</button>
             <button v-if="c.restartCount" class="mini" @click="emit('container', 'previous', c.name)">{{ tr('Logs anteriores') }}</button>
@@ -170,7 +170,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
         </header>
 
         <div v-if="!c.init" class="border-b border-zinc-800/60 px-2 pt-2">
-          <div class="mb-1 flex items-baseline gap-2 px-1 text-[11px] text-zinc-400">
+          <div class="mb-1 flex items-baseline gap-2 px-1 text-[0.6875rem] text-zinc-400">
             {{ metric === 'cpu' ? tr('Uso de CPU') : tr('Uso de memória') }}
             <span v-if="latest(c.name)" class="font-mono text-zinc-100">{{ fmt(latest(c.name)![metric]) }}</span>
           </div>
@@ -189,7 +189,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
               <span class="text-amber-300">{{ c.lastTermination.reason || 'Terminated' }}</span>
               · exit {{ c.lastTermination.exitCode }} <span class="text-zinc-400">({{ c.lastTermination.meaning }})</span>
               <span class="block text-zinc-500">{{ when(c.lastTermination.finishedAt) }}</span>
-              <span v-if="c.lastTermination.message" class="mt-1 block font-mono text-[11px] whitespace-pre-wrap text-zinc-400 select-text">{{ c.lastTermination.message }}</span>
+              <span v-if="c.lastTermination.message" class="mt-1 block font-mono text-[0.6875rem] whitespace-pre-wrap text-zinc-400 select-text">{{ c.lastTermination.message }}</span>
             </span>
           </div>
           <div class="prop"><span class="prop-k">{{ tr('Image') }}</span><span class="prop-v"><span class="chip font-mono break-all select-text">{{ c.image }}</span></span></div>
@@ -206,7 +206,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
           </div>
           <div class="prop">
             <span class="prop-k">{{ tr('Resources') }}</span>
-            <span class="prop-v font-mono text-[11px]">
+            <span class="prop-v font-mono text-[0.6875rem]">
               <span class="block">requests: cpu {{ c.requests.cpu ? cpu(c.requests.cpu) : '—' }} · mem {{ c.requests.memory ? bytes(c.requests.memory) : '—' }}</span>
               <span class="block">limits:   cpu {{ c.limits.cpu ? cpu(c.limits.cpu) : '—' }} · mem {{ c.limits.memory ? bytes(c.limits.memory) : '—' }}</span>
             </span>
@@ -217,7 +217,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
             </button>
             <span class="prop-v">
               <template v-if="!open.has(`env:${c.name}`)">{{ tr('{n} variáveis', { n: (c.env ?? []).length }) }}<template v-if="(c.envFrom ?? []).length"> + {{ c.envFrom.join(', ') }}</template></template>
-              <span v-else class="flex flex-col gap-1 font-mono text-[11px]">
+              <span v-else class="flex flex-col gap-1 font-mono text-[0.6875rem]">
                 <span v-for="e in c.env ?? []" :key="e.name" class="break-all select-text">
                   <span class="text-zinc-300">{{ e.name }}</span>=<span v-if="e.from" class="text-sky-300/80">{{ e.from }}</span><span v-else class="text-zinc-400">{{ e.value }}</span>
                 </span>
@@ -252,6 +252,6 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
 .prop:last-child { @apply border-none; }
 .prop-k { @apply text-zinc-500; }
 .prop-v { @apply min-w-0 text-zinc-200; }
-.chip { @apply inline-block rounded bg-zinc-800 px-1.5 py-0.5 text-[11px] text-zinc-300; }
-.mini { @apply rounded border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100; }
+.chip { @apply inline-block rounded bg-zinc-800 px-1.5 py-0.5 text-[0.6875rem] text-zinc-300; }
+.mini { @apply rounded border border-zinc-700 px-2 py-0.5 text-[0.6875rem] text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100; }
 </style>

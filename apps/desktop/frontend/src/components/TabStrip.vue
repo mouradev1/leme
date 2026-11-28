@@ -17,6 +17,7 @@ const props = defineProps<{
   focused: boolean // highlight when split, so it's clear where sidebar clicks go
   splitState: 'none' | 'can-split' | 'can-unsplit'
   label: (t: MainTab) => TabLabel
+  nav?: { back: boolean; forward: boolean } // history buttons (focused pane only)
 }>()
 const emit = defineEmits<{
   select: [id: string]
@@ -26,6 +27,8 @@ const emit = defineEmits<{
   unsplit: []
   drop: [at: number]
   menu: [e: MouseEvent, id: string]
+  back: []
+  forward: []
 }>()
 
 const dropAt = ref<number | null>(null)
@@ -64,6 +67,10 @@ function onAux(e: MouseEvent, id: string) {
     @dragover="onDragOverStrip" @dragleave.self="dropAt = null" @drop="onDrop"
     @dblclick.self="emit('new')"
   >
+    <div v-if="nav" class="mr-1 flex shrink-0 items-center">
+      <button class="grid h-7 w-6 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent" :disabled="!nav.back" :title="tr('Voltar (⌘[)')" @click="emit('back')"><Icon name="back" :size="13" /></button>
+      <button class="grid h-7 w-6 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent" :disabled="!nav.forward" :title="tr('Avançar (⌘])')" @click="emit('forward')"><Icon name="chevron" :size="13" /></button>
+    </div>
     <template v-for="(t, i) in tabs" :key="t.id">
       <span v-if="dropAt === i" class="h-5 w-0.5 shrink-0 rounded bg-sky-400" />
       <button

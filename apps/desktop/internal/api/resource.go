@@ -8,6 +8,7 @@ import (
 	"leme/internal/ops"
 	"leme/internal/pods"
 	"leme/internal/resources"
+	"leme/internal/stream"
 )
 
 type ResourceAPI struct{ d *Deps }
@@ -258,4 +259,16 @@ func (a *ResourceAPI) RolloutUndo(cluster, namespace, name string, revision int6
 	ctx, cancel := reqCtx(s)
 	defer cancel()
 	return ops.RolloutUndo(ctx, s, namespace, name, revision)
+}
+
+// TailLogs returns the last lines of a container's log (no streaming), for the
+// pod details panel. lines is clamped to 1..200; long lines are cut.
+func (a *ResourceAPI) TailLogs(cluster, namespace, pod, container string, lines int) ([]string, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return stream.TailLines(ctx, s.Kube, namespace, pod, container, int64(min(max(lines, 1), 200)))
 }

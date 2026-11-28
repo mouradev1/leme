@@ -100,8 +100,8 @@ function uninstall(r: helm.Release) {
   <div class="flex h-full min-w-0">
     <div class="flex min-w-0 flex-1 flex-col">
       <div class="flex items-center gap-2 border-b border-zinc-800/80 px-4 py-2.5">
-        <h1 class="text-[15px] font-semibold text-zinc-100">{{ tr('Helm Releases') }}</h1>
-        <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">{{ filtered.length }}</span>
+        <h1 class="text-[0.9375rem] font-semibold text-zinc-100">{{ tr('Helm Releases') }}</h1>
+        <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[0.6875rem] text-zinc-400">{{ filtered.length }}</span>
         <span v-if="loading" class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
         <div class="ml-auto flex min-w-[420px] flex-1 items-center justify-end gap-2">
           <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="store.projects" />
@@ -111,8 +111,8 @@ function uninstall(r: helm.Release) {
       </div>
       <div v-if="error" class="bg-rose-950/40 px-4 py-1.5 text-xs text-rose-300">{{ error }}</div>
       <div class="min-h-0 flex-1 overflow-auto">
-        <table class="w-full text-[13px]">
-          <thead class="sticky top-0 bg-zinc-925 text-left text-[11px] font-medium text-zinc-400">
+        <table class="w-full text-[0.8125rem]">
+          <thead class="sticky top-0 bg-zinc-925 text-left text-[0.6875rem] font-medium text-zinc-400">
             <tr class="border-b border-zinc-800">
               <th class="px-4 py-2.5">{{ tr('Name') }}</th><th class="px-3">{{ tr('Namespace') }}</th><th class="px-3">{{ tr('Chart') }}</th>
               <th class="px-3">{{ tr('Version') }}</th><th class="px-3">{{ tr('App Version') }}</th><th class="px-3">{{ tr('Revision') }}</th>
@@ -150,7 +150,7 @@ function uninstall(r: helm.Release) {
             />
       <header class="border-b border-zinc-800 px-4 py-3">
         <div class="flex items-center gap-2">
-          <span class="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-300 uppercase">{{ tr('Release') }}</span>
+          <span class="rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-semibold text-violet-300">{{ tr('Release') }}</span>
           <button class="ml-auto text-zinc-500 hover:text-zinc-200" :title="tr('Fechar')" @click="sel = null"><Icon name="close" :size="14" /></button>
         </div>
         <h2 class="mt-2 font-mono text-sm text-zinc-100">{{ sel.name }}</h2>
@@ -163,23 +163,23 @@ function uninstall(r: helm.Release) {
       </header>
       <div class="min-h-0 flex-1 space-y-5 overflow-auto px-4 py-4 text-xs">
         <section>
-          <h3 class="mb-2 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Histórico') }}</h3>
+          <h3 class="mb-2 text-xs font-semibold text-zinc-500">{{ tr('Histórico') }}</h3>
           <ul class="space-y-1">
             <li v-for="h in history" :key="h.revision" class="flex items-center gap-2 rounded-md bg-zinc-900/60 px-3 py-2">
               <span class="w-8 font-mono text-zinc-300">#{{ h.revision }}</span>
               <span :class="toneClass[statusTone(h.status)]">{{ h.status }}</span>
               <span class="min-w-0 flex-1 truncate text-zinc-500" :title="h.description">{{ h.chartVersion }} · {{ h.description }}</span>
               <button v-if="h.revision !== sel.revision && !isReadOnly(cluster)" class="shrink-0 rounded px-1.5 py-0.5 text-sky-400 hover:bg-zinc-800" @click="rollback(sel, h.revision)">{{ tr('rollback') }}</button>
-              <span v-else class="shrink-0 text-[10px] text-emerald-400">{{ tr('atual') }}</span>
+              <span v-else class="shrink-0 text-[0.625rem] text-emerald-400">{{ tr('atual') }}</span>
             </li>
           </ul>
         </section>
         <section>
-          <h3 class="mb-2 flex items-center text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+          <h3 class="mb-2 flex items-center text-xs font-semibold text-zinc-500">
             {{ tr('Values') }}
             <label class="ml-auto flex items-center gap-1 font-normal normal-case"><input v-model="allValues" type="checkbox" class="accent-sky-500" /> {{ tr('incluir defaults do chart') }}</label>
           </h3>
-          <pre class="max-h-[50vh] overflow-auto rounded-md bg-zinc-950 p-3 font-mono text-[11px] text-zinc-300 select-text">{{ values || '# (sem values customizados)' }}</pre>
+          <pre class="max-h-[50vh] overflow-auto rounded-md bg-zinc-950 p-3 font-mono text-[0.6875rem] text-zinc-300 select-text">{{ values || '# (sem values customizados)' }}</pre>
         </section>
       </div>
     </aside>

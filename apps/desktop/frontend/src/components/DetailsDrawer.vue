@@ -3,6 +3,7 @@ import { tr } from '@/lib/i18n'
 import { allowedIn } from '@/lib/guard'
 import { isPinned, togglePin } from '@/lib/recents'
 import RolloutSection from './RolloutSection.vue'
+import PodLogTail from './PodLogTail.vue'
 /**
  * Side panel for one object: properties (server table columns, generic for
  * any kind), labels, owner, live metrics, ConfigMap/Secret data editing and
@@ -172,7 +173,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
     <header class="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-800 px-4">
       <button v-if="back" class="icon-btn -ml-2" :title="tr('Voltar para {a}', { a: back })" @click="emit('back')"><Icon name="back" :size="15" /></button>
       <div class="flex min-w-0 flex-1 items-center gap-1">
-        <h2 class="min-w-0 truncate text-[13px] text-zinc-100 select-text" :title="row.name">
+        <h2 class="min-w-0 truncate text-[0.8125rem] text-zinc-100 select-text" :title="row.name">
           <span class="font-semibold">{{ kind.kind }}:</span> {{ row.name }}
         </h2>
         <button
@@ -185,7 +186,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
           :title="pinned ? tr('Desafixar') : tr('Fixar no menu lateral')" @click="togglePin(cluster, objRef)"
         ><Icon name="pin" :size="13" /></button>
       </div>
-      <span v-if="gone" class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-300">{{ tr('excluído') }}</span>
+      <span v-if="gone" class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[0.625rem] text-rose-300">{{ tr('excluído') }}</span>
       <div v-if="hasAction('logs')" class="relative" @mouseenter="containers.length > 1 && hoverMenu('logs')" @mouseleave="hoverMenu(null)">
         <button class="icon-btn" :class="menuOpen === 'logs' && 'bg-zinc-800 text-zinc-100'" :title="tr('Logs')" @click="openLogs">
           <Icon name="logs" :size="15" />
@@ -200,10 +201,10 @@ const canDelete = computed(() => acts.value.includes('delete'))
             <button class="menu-item min-w-0 flex-1" @click="pick('logs', c.name)">
               <span class="h-2 w-2 shrink-0 rounded-[2px]" :class="dotClass(c)" />
               <span class="truncate font-mono">{{ c.name }}</span>
-              <span v-if="c.init" class="rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">{{ tr('init') }}</span>
+              <span v-if="c.init" class="rounded bg-zinc-800 px-1 text-[0.625rem] text-zinc-400">{{ tr('init') }}</span>
             </button>
             <button
-              v-if="c.restartCount" class="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] text-amber-300 hover:bg-zinc-800"
+              v-if="c.restartCount" class="mr-1 shrink-0 rounded px-1.5 py-0.5 text-[0.625rem] text-amber-300 hover:bg-zinc-800"
               :title="tr('Logs da execução que caiu ({a} reinícios)', { a: c.restartCount })" @click="pick('previous', c.name)"
             >{{ tr('anterior') }}</button>
           </div>
@@ -243,14 +244,18 @@ const canDelete = computed(() => acts.value.includes('delete'))
         <PodDiagnoses :items="pod.details.value.diagnoses" @previous-logs="emit('container', 'previous', $event, row)" />
       </div>
       <p v-if="pod?.error.value" class="border-b border-zinc-800/70 px-4 py-2 text-xs text-rose-300">{{ pod.error.value }}</p>
+      <PodLogTail
+        v-if="isPod && row.namespace && containers.length" :cluster="cluster" :namespace="row.namespace" :pod="row.name"
+        :containers="containers.map((c) => c.name)" @open="(c) => emit('container', 'logs', c, row)"
+      />
 
       <section v-if="usage && !isPod" class="grid grid-cols-2 gap-2 border-b border-zinc-800/70 px-4 py-3">
         <div class="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-          <div class="text-[10px] tracking-wide text-zinc-500 uppercase">{{ tr('CPU') }}</div>
+          <div class="text-xs text-zinc-500">{{ tr('CPU') }}</div>
           <div class="mt-1 font-mono text-lg text-zinc-100">{{ cpu(usage.cpu) }}</div>
         </div>
         <div class="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-          <div class="text-[10px] tracking-wide text-zinc-500 uppercase">{{ tr('Memória') }}</div>
+          <div class="text-xs text-zinc-500">{{ tr('Memória') }}</div>
           <div class="mt-1 font-mono text-lg text-zinc-100">{{ bytes(usage.memory) }}</div>
         </div>
       </section>
@@ -277,7 +282,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
               </button>
               <span v-else class="text-zinc-600">—</span>
               <span v-if="labelsOpen" class="mt-1.5 flex flex-wrap gap-1">
-                <span v-for="[k, v] in labels" :key="k" class="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] text-zinc-300 select-text">{{ k }}={{ v }}</span>
+                <span v-for="[k, v] in labels" :key="k" class="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[0.6875rem] text-zinc-300 select-text">{{ k }}={{ v }}</span>
               </span>
             </span>
           </div>
@@ -292,7 +297,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
             <span class="prop-k truncate" :title="p.name">{{ p.name }}</span>
             <span class="prop-v break-all select-text" :class="STATUS_COLUMNS.has(p.name) ? toneClass[statusTone(p.value)] : ''">{{ p.value }}</span>
           </div>
-          <div class="prop border-none"><span class="prop-k">{{ tr('UID') }}</span><span class="prop-v font-mono text-[11px] text-zinc-500 select-text">{{ row.uid }}</span></div>
+          <div class="prop border-none"><span class="prop-k">{{ tr('UID') }}</span><span class="prop-v font-mono text-[0.6875rem] text-zinc-500 select-text">{{ row.uid }}</span></div>
         </div>
       </section>
 
@@ -316,7 +321,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
       <!-- Events -->
       <section class="px-4 py-4 text-xs">
         <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-100">
-          {{ tr('Events') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[10px] font-normal text-zinc-400">{{ events.length }}</span>
+          {{ tr('Events') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[0.625rem] font-normal text-zinc-400">{{ events.length }}</span>
           <span v-if="ev.loading.value" class="animate-pulse text-xs font-normal text-zinc-500">{{ tr('carregando…') }}</span>
         </h3>
         <p v-if="!events.length && !ev.loading.value" class="text-zinc-500">{{ tr('Nenhum evento encontrado.') }}</p>
@@ -324,7 +329,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
           <li v-for="e in events" :key="e.uid" class="rounded-lg border-l-2 bg-zinc-900/60 px-3 py-2" :class="e.type === 'Warning' ? 'border-amber-500' : 'border-zinc-700'">
             <div class="flex items-center gap-2">
               <span class="font-medium" :class="e.type === 'Warning' ? 'text-amber-300' : 'text-zinc-200'">{{ e.reason }}</span>
-              <span class="ml-auto text-[11px] text-zinc-500">{{ e.seen }}</span>
+              <span class="ml-auto text-[0.6875rem] text-zinc-500">{{ e.seen }}</span>
             </div>
             <p class="mt-1 break-words text-zinc-400 select-text">{{ e.message }}</p>
           </li>
@@ -337,7 +342,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
 <style scoped>
 @reference "../style.css";
 .menu { @apply absolute top-full right-0 z-40 mt-1 w-64 rounded-lg border border-zinc-800 bg-zinc-900 py-1 text-xs shadow-2xl shadow-black/50; }
-.menu-title { @apply px-3 pt-1 pb-1.5 text-[11px] text-zinc-500; }
+.menu-title { @apply px-3 pt-1 pb-1.5 text-[0.6875rem] text-zinc-500; }
 .menu-item { @apply flex w-full items-center gap-2 px-3 py-1.5 text-left text-zinc-200 hover:bg-zinc-800; }
 .icon-btn { @apply grid h-7 w-7 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100; }
 .prop { @apply grid grid-cols-[130px_1fr] gap-3 border-b border-zinc-800/60 py-2.5; }

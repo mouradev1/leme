@@ -88,14 +88,14 @@ const tipLeft = computed(() => (hover.value ? Math.min(x(hover.value.t) + 10, wi
       <!-- recessive grid + y axis labels -->
       <g v-for="v in yTicks" :key="v">
         <line :x1="PAD.l" :x2="width - PAD.r" :y1="y(v)" :y2="y(v)" class="stroke-zinc-800" stroke-width="1" />
-        <text :x="PAD.l - 6" :y="y(v) + 3" text-anchor="end" class="fill-zinc-500 text-[10px]">{{ format(v) }}</text>
+        <text :x="PAD.l - 6" :y="y(v) + 3" text-anchor="end" class="fill-zinc-500 text-[0.625rem]">{{ format(v) }}</text>
       </g>
-      <text v-for="t in xTicks" :key="t" :x="x(t)" :y="H - 6" text-anchor="middle" class="fill-zinc-500 text-[10px]">{{ hhmm(t) }}</text>
+      <text v-for="t in xTicks" :key="t" :x="x(t)" :y="H - 6" text-anchor="middle" class="fill-zinc-500 text-[0.625rem]">{{ hhmm(t) }}</text>
 
       <!-- requests / limits: neutral reference lines, labeled directly -->
       <g v-for="r in refs ?? []" :key="r.label">
         <line :x1="PAD.l" :x2="width - PAD.r" :y1="y(r.value)" :y2="y(r.value)" class="stroke-zinc-500" stroke-width="1.25" :stroke-dasharray="r.dash" />
-        <text :x="width - PAD.r + 6" :y="y(r.value) + 3" class="fill-zinc-400 text-[10px]">{{ r.label }} {{ format(r.value) }}</text>
+        <text :x="width - PAD.r + 6" :y="y(r.value) + 3" class="fill-zinc-400 text-[0.625rem]">{{ r.label }} {{ format(r.value) }}</text>
       </g>
 
       <path v-if="area" :d="area" :fill="SERIES" fill-opacity="0.12" />
@@ -116,12 +116,12 @@ const tipLeft = computed(() => (hover.value ? Math.min(x(hover.value.t) + 10, wi
     </svg>
 
     <div
-      v-if="hover" class="pointer-events-none absolute top-1 rounded-md border border-zinc-700 bg-zinc-900/95 px-2 py-1 text-[11px] shadow-lg"
+      v-if="hover" class="pointer-events-none absolute top-1 rounded-md border border-zinc-700 bg-zinc-900/95 px-2 py-1 text-[0.6875rem] shadow-lg"
       :style="{ left: `${tipLeft}px` }"
     >
       <div class="text-zinc-400">{{ new Date(hover.t).toLocaleTimeString() }}</div>
       <div class="font-mono text-zinc-100">{{ format(hover.v) }}</div>
     </div>
-    <p v-if="!visible.length" class="absolute inset-0 grid place-items-center text-[11px] text-zinc-500">{{ tr('Coletando amostras… (a cada 15s)') }}</p>
+    <p v-if="!visible.length" class="absolute inset-0 grid place-items-center text-[0.6875rem] text-zinc-500">{{ tr('Coletando amostras… (a cada 15s)') }}</p>
   </div>
 </template>

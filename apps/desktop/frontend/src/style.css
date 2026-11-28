@@ -1,8 +1,52 @@
 @import "tailwindcss";
 @import "@xterm/xterm/css/xterm.css";
 
+/*
+ * Leme visual system (see .claude/skills/leme-ui/SKILL.md).
+ * A working tool, not a landing page: graphite neutrals, one solid blue for
+ * actions and selection, small radii, status colors only for status.
+ * The whole UI is written against the zinc ramp + sky accent, so the palette
+ * is defined here once; components keep using zinc-* / sky-* classes.
+ */
 @theme {
-  --color-zinc-925: #111114; /* panels: between zinc-900 and zinc-950 */
+  /* Graphite ramp (dark theme). 950 = app background, 925 = side panels,
+     900 = inputs / raised blocks, 800 = borders and hover, 700 = strong borders. */
+  --color-zinc-50: #f4f6f7;
+  --color-zinc-100: #e6e9eb;
+  --color-zinc-200: #d0d5d9;
+  --color-zinc-300: #b4bbc1;
+  --color-zinc-400: #959ea6;
+  --color-zinc-500: #7a838b;
+  --color-zinc-600: #5e666d;
+  --color-zinc-700: #474e54;
+  --color-zinc-800: #363c41;
+  --color-zinc-900: #2b3035;
+  --color-zinc-925: #24292d;
+  --color-zinc-950: #1e2225;
+
+  /* One solid blue: buttons, links, selection, focus. */
+  --color-sky-100: #dcecf8;
+  --color-sky-200: #a9d2f1;
+  --color-sky-300: #79b8e8;
+  --color-sky-400: #55a3df;
+  --color-sky-500: #4596d4;
+  --color-sky-600: #3a8bc9;
+  --color-sky-700: #2f76ad;
+  --color-sky-800: #24577f;
+  --color-sky-900: #1b3f5c;
+  --color-sky-950: #132c41;
+
+  /* Small radii: panels and tables are tool surfaces, not cards. */
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
+
+  /* Slightly larger small text: lists are read all day. */
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.6;
 }
 
 html, body, #app { height: 100%; overflow: hidden; }
@@ -10,8 +54,8 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-se
 
 /* Slim scrollbars that match the dark UI (WebKit/WebView2). */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--color-zinc-800); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--color-zinc-700); }
+::-webkit-scrollbar-thumb { background: var(--color-zinc-700); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--color-zinc-600); }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ---- Light theme ---- */

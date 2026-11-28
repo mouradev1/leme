@@ -132,7 +132,7 @@ const dot: Record<string, string> = { ok: 'bg-emerald-400', expired: 'bg-amber-4
         {{ tr('Adicionar e entrar') }}
       </button>
     </div>
-    <p class="mt-1.5 text-[11px] text-zinc-600">{{ tr('O apelido aparece antes do nome de cada cluster:') }} <span class="font-mono">{{ tr('prod/meu-cluster') }}</span>.</p>
+    <p class="mt-1.5 text-[0.6875rem] text-zinc-600">{{ tr('O apelido aparece antes do nome de cada cluster:') }} <span class="font-mono">{{ tr('prod/meu-cluster') }}</span>.</p>
 
     <p v-if="msg" class="mt-3 text-xs whitespace-pre-wrap" :class="msg.ok ? 'text-emerald-400' : 'text-rose-400'">{{ msg.text }}</p>
 
@@ -141,10 +141,10 @@ const dot: Record<string, string> = { ok: 'bg-emerald-400', expired: 'bg-amber-4
         <div class="flex items-center gap-2">
           <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="dot[s.state] ?? 'bg-zinc-500'" />
           <span class="font-medium text-zinc-100">{{ s.name }}</span>
-          <span class="min-w-0 truncate font-mono text-[11px] text-zinc-500" :title="s.url">{{ s.url.replace('https://', '') }}</span>
-          <span class="ml-auto shrink-0 text-[11px]" :class="s.state === 'ok' ? 'text-zinc-500' : 'text-amber-300'">{{ tr(stateLabel[s.state] ?? s.state) ?? s.state }}</span>
+          <span class="min-w-0 truncate font-mono text-[0.6875rem] text-zinc-500" :title="s.url">{{ s.url.replace('https://', '') }}</span>
+          <span class="ml-auto shrink-0 text-[0.6875rem]" :class="s.state === 'ok' ? 'text-zinc-500' : 'text-amber-300'">{{ tr(stateLabel[s.state] ?? s.state) ?? s.state }}</span>
         </div>
-        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-3.5 text-[11px] text-zinc-500">
+        <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-3.5 text-[0.6875rem] text-zinc-500">
           <span v-if="s.user">{{ s.user }}</span>
           <span v-if="info[s.url]?.version" class="font-mono">{{ info[s.url].version }}</span>
           <span v-if="loginMethods(s.url)">login: {{ loginMethods(s.url) }}</span>
@@ -165,12 +165,12 @@ const dot: Record<string, string> = { ok: 'bg-emerald-400', expired: 'bg-amber-4
             <button class="act text-rose-400 hover:text-rose-300" :disabled="!!busy" @click="remove(s.url, s.name)">{{ tr('Remover') }}</button>
           </span>
         </div>
-        <p v-if="s.state === 'logging-in' && slow[s.url]" class="mt-2 ml-3.5 rounded-md border border-amber-900/60 bg-amber-950/40 p-2 text-[11px] leading-relaxed text-amber-200">
+        <p v-if="s.state === 'logging-in' && slow[s.url]" class="mt-2 ml-3.5 rounded-md border border-amber-900/60 bg-amber-950/40 p-2 text-[0.6875rem] leading-relaxed text-amber-200">
           Já entrou no navegador e nada aconteceu? Este Rancher provavelmente não entrega o token para apps com
           {{ loginMethods(s.url) || tr('este tipo de login') }}. Clique em <b>{{ tr('Cancelar') }}</b> {{ tr('e use') }} <b>{{ tr('API key') }}</b>{{ tr(': no Rancher, clique no seu avatar ›') }} <i>{{ tr('Account & API Keys') }}</i> › <i>{{ tr('Create API Key') }}</i>{{ tr(', e cole o') }}
           <i>{{ tr('Bearer Token') }}</i> {{ tr('aqui.') }}
         </p>
-        <p v-if="keyFor === s.url" class="mt-2 pl-3.5 text-[11px] leading-relaxed text-zinc-500">
+        <p v-if="keyFor === s.url" class="mt-2 pl-3.5 text-[0.6875rem] leading-relaxed text-zinc-500">
           {{ tr('Na página do Rancher (') }}<button class="text-sky-400 hover:underline" @click="openKeyPage(s.url)">{{ tr('abrir de novo') }}</button>{{ tr('): dê uma descrição como "Leme", escolha a validade, clique em') }} <i>{{ tr('Create') }}</i> {{ tr('e copie o') }} <i>{{ tr('Bearer Token') }}</i>{{ tr('. Quando a chave vencer, é só criar outra e colar aqui: todos os clusters deste Rancher voltam.') }}
         </p>
         <div v-if="keyFor === s.url" class="mt-2 flex gap-2 pl-3.5">
@@ -195,6 +195,6 @@ const dot: Record<string, string> = { ok: 'bg-emerald-400', expired: 'bg-amber-4
 
 <style scoped>
 @reference "../style.css";
-.act { @apply flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50; }
+.act { @apply flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.6875rem] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50; }
 .act-primary { @apply bg-sky-600 text-white hover:bg-sky-500 hover:text-white; }
 </style>

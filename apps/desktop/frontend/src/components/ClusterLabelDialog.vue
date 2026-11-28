@@ -31,7 +31,7 @@ async function save() {
   <div class="fixed inset-0 z-50 grid place-items-center bg-black/60" @click.self="emit('close')">
     <div class="w-[420px] max-w-[94vw] rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-sm shadow-2xl">
       <h2 class="font-semibold text-zinc-100">{{ tr('Nome e cor do cluster') }}</h2>
-      <p class="mt-0.5 truncate font-mono text-[11px] text-zinc-500" :title="cluster">{{ cluster }}</p>
+      <p class="mt-0.5 truncate font-mono text-[0.6875rem] text-zinc-500" :title="cluster">{{ cluster }}</p>
 
       <div class="mt-4 flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 p-3">
         <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-xs font-bold text-white" :style="{ background: bg(color) }">{{ initials(shown) }}</span>
@@ -49,7 +49,7 @@ async function save() {
       <div class="mt-4 text-xs text-zinc-400">{{ tr('Cor') }}</div>
       <div class="mt-1.5 flex flex-wrap gap-1.5">
         <button
-          class="grid h-7 place-items-center rounded-md border px-2 text-[11px]"
+          class="grid h-7 place-items-center rounded-md border px-2 text-[0.6875rem]"
           :class="color === '' ? 'border-sky-500 text-zinc-100' : 'border-zinc-700 text-zinc-400 hover:border-zinc-500'"
           @click="color = ''"
         >{{ tr('automática') }}</button>
@@ -61,7 +61,7 @@ async function save() {
       </div>
 
       <p v-if="error" class="mt-3 text-xs text-rose-400">{{ error }}</p>
-      <p class="mt-4 text-[11px] text-zinc-500">{{ tr('O kubeconfig não é alterado. Os atalhos e a paleta continuam aceitando o nome original.') }}</p>
+      <p class="mt-4 text-[0.6875rem] text-zinc-500">{{ tr('O kubeconfig não é alterado. Os atalhos e a paleta continuam aceitando o nome original.') }}</p>
       <div class="mt-4 flex justify-end gap-2">
         <button class="rounded-md bg-zinc-800 px-3 py-1.5 text-xs hover:bg-zinc-700" @click="emit('close')">{{ tr('Cancelar') }}</button>
         <button class="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500" @click="save">{{ tr('Salvar') }}</button>

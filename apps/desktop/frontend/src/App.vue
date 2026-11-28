@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '@/lib/i18n'
 import { clusterBg, clusterInitials, clusterLabel, isProd, isReadOnly, loadPrefs, setPrefs } from '@/lib/guard'
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue'
 import { confirmKey, toastKey } from '@/lib/confirm'
 import { storeToRefs } from 'pinia'
 import { Cordon, Delete, Drain, PodContainers, Restart, Scale, WorkloadPods } from '../wailsjs/go/api/ResourceAPI'
@@ -37,17 +37,24 @@ import CommandPalette, { type PaletteItem } from '@/components/CommandPalette.vu
 import ShortcutsHelp from '@/components/ShortcutsHelp.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import ClusterLabelDialog from '@/components/ClusterLabelDialog.vue'
+import KubectlDialog from '@/components/KubectlDialog.vue'
 import { objects } from '@/lib/recents'
 import { donate } from '@/lib/donate'
+import { zoomIn, zoomOut, zoomReset } from '@/lib/zoom'
 import { useClusters } from '@/stores/clusters'
-import { usePanelWidth } from '@/lib/resize'
 import { errMsg, newId, on } from '@/lib/bridge'
 import type { DockTab, NavigateTarget, NewDockTab, Row, RowAction, View } from '@/lib/types'
 
 const store = useClusters()
 const { contexts, active, server, selectedNamespaces, connecting } = storeToRefs(store)
 onMounted(() => {
-  void store.load().finally(() => window.dispatchEvent(new Event('leme:ready')))
+  void store.load().finally(() => {
+    window.dispatchEvent(new Event('leme:ready'))
+    // Reopen the cluster used last time (Settings can turn this off).
+    let last = '', on = true
+    try { last = localStorage.getItem('leme:last-cluster') ?? ''; on = localStorage.getItem('leme:reopen') !== '0' } catch { /* storage unavailable */ }
+    if (on && last && !store.active && store.contexts.some((c) => c.name === last)) void openCluster(last)
+  })
   void loadPrefs()
   trackForwards()
   // New-version notice: a few seconds after startup, then again on the first
@@ -127,7 +134,6 @@ const view = computed<View | null>({
     const w = ws.value
     if (!w || !v) return
     setView(w, w.focus, v)
-    editing.value = null
   },
 })
 function openInNewTab(v: View) {
@@ -148,9 +154,9 @@ function tabLabel(t: MainTab): TabLabel {
     case 'resource': return { title: v.kind.kind, sub: t.search || undefined, icon: icons[v.kind.category] ? v.kind.category : 'list' }
     case 'dock': {
       const d = tabs.value.find((x) => x.id === v.id)
-      return d?.type === 'logs'
-        ? { title: d.title, icon: 'logs', tone: 'text-amber-400' }
-        : { title: d?.title ?? 'terminal', icon: 'terminal', tone: 'text-emerald-400' }
+      if (d?.type === 'logs') return { title: d.title, icon: 'logs', tone: 'text-amber-400' }
+      if (d?.type === 'edit') return { title: d.title, icon: 'pencil', tone: 'text-sky-400' }
+      return { title: d?.title ?? 'terminal', icon: 'terminal', tone: 'text-emerald-400' }
     }
   }
 }
@@ -159,7 +165,7 @@ function closeMain(pane: number, id: string) {
   const w = ws.value
   const t = w?.panes[pane]?.tabs.find((x) => x.id === id)
   if (!w || !t) return
-  if (t.view.type === 'dock') closeTab(t.view.id) // closing a stream's tab ends the stream
+  if (t.view.type === 'dock') closeDockTab(t.view.id) // closing a stream's tab ends the stream
   else closeMainTab(w, pane, id)
 }
 
@@ -270,7 +276,6 @@ function disconnectCluster(name: string) {
   const fwds = forwards.value.filter((f) => f.cluster === name)
   const run = async () => {
     for (const t of streams) closeTab(t.id)
-    if (editing.value?.cluster === name) editing.value = null
     await store.disconnect(name)
     flash(tr('Desconectado de {a}', { a: name }))
   }
@@ -296,7 +301,7 @@ function openDockMenu(e: MouseEvent, id: string) {
     run: (v) => {
       if (v === 'main') placeDock(w, w.focus, id)
       else if (v === 'beside') placeDock(w, w.panes.length, id)
-      else if (v === 'close') closeTab(id)
+      else if (v === 'close') closeDockTab(id)
     },
   }
 }
@@ -304,8 +309,6 @@ function openDockMenu(e: MouseEvent, id: string) {
 // ---- YAML editor panel -----------------------------------------------------
 // cluster: the editor is bound to the cluster it was opened in (never the
 // active one), and closes when the user switches clusters.
-const editing = shallowRef<{ cluster: string; kind?: resources.Ref; namespace?: string; name?: string; initialYaml?: string; key: string } | null>(null)
-watch(active, () => (editing.value = null))
 
 // A link (Controlled By, Namespace...) opens in the pane it was clicked in.
 function navigate(t: NavigateTarget, pane?: number) {
@@ -314,7 +317,6 @@ function navigate(t: NavigateTarget, pane?: number) {
   const w = ws.value
   if (!w) return
   setView(w, pane ?? w.focus, { type: 'resource', kind: k }, t.search ?? '', t.open && t.search ? `${t.namespace ?? ''}/${t.search}` : undefined)
-  editing.value = null
   if (t.namespace && k.namespaced && selectedNamespaces.value.length && !selectedNamespaces.value.includes(t.namespace)) {
     selectedNamespaces.value = [t.namespace]
   }
@@ -329,11 +331,61 @@ function createTemplate(k: resources.Kind): string {
   return `# Novo ${k.kind}: ajuste o manifesto e clique em Apply (⌘S).\n# Use "Diff" para validar no servidor antes (dry-run).\napiVersion: ${apiVersion}\nkind: ${k.kind}\nmetadata:\n  name: novo-${k.kind.toLowerCase()}\n${k.namespaced ? `  namespace: ${ns}\n` : ''}${body}\n`
 }
 
+// ---- Back / forward ---------------------------------------------------------------
+// Like a browser, per cluster: each change of screen in the focused tab is a step
+// (switching tabs or typing in the search is not). The search is restored too.
+type Snap = { tab: string; view: View; search: string }
+const histories = reactive<Record<string, { back: Snap[]; fwd: Snap[] }>>({})
+const historyOf = (c: string) => histories[c]
+const viewKey = (v: View) => (v.type === 'resource' ? `r:${v.kind.group}/${v.kind.resource}` : v.type === 'dock' ? `d:${v.id}` : v.type)
+let lastSnap: Snap | null = null
+let travelling = false
+watch(() => {
+  const t = focusedTab.value
+  return t ? `${active.value}|${t.id}|${viewKey(t.view)}` : ''
+}, () => {
+  const t = focusedTab.value
+  const c = active.value
+  if (!t || !c) { lastSnap = null; return }
+  const prev = lastSnap
+  lastSnap = { tab: t.id, view: t.view, search: t.search }
+  if (travelling || !prev || prev.tab !== t.id || prev.view.type === 'dock' || t.view.type === 'dock') return
+  const h = (histories[c] ??= { back: [], fwd: [] })
+  h.back.push(prev)
+  if (h.back.length > 50) h.back.shift()
+  h.fwd = []
+})
+// Keep the search of the current step up to date (typing is not a step).
+watch(() => focusedTab.value?.search, (s) => { if (lastSnap && s !== undefined) lastSnap.search = s })
+function goHistory(dir: -1 | 1) {
+  const c = active.value
+  const h = histories[c]
+  const w = ws.value
+  const cur = focusedTab.value
+  if (!h || !w || !cur) return
+  const from = dir < 0 ? h.back : h.fwd
+  const to = dir < 0 ? h.fwd : h.back
+  const snap = from.pop()
+  if (!snap) return
+  to.push({ tab: cur.id, view: cur.view, search: cur.search })
+  travelling = true
+  setView(w, w.focus, snap.view, snap.search)
+  void nextTick(() => { travelling = false })
+}
+// Mouse back/forward buttons.
+function onMouseNav(e: MouseEvent) {
+  if (e.button === 3) { e.preventDefault(); goHistory(-1) }
+  else if (e.button === 4) { e.preventDefault(); goHistory(1) }
+}
+onMounted(() => window.addEventListener('mouseup', onMouseNav))
+onBeforeUnmount(() => window.removeEventListener('mouseup', onMouseNav))
+
 // ---- Command palette (⌘K) and keyboard shortcuts --------------------------------
 const showPalette = ref(false)
 const showHelp = ref(false)
 const showSettings = ref(false)
 const labelFor = ref('') // cluster whose name/color is being edited
+const kubectlFor = shallowRef<{ kind: resources.Kind; row: Row } | null>(null)
 const isMac = /Mac/i.test(navigator.platform)
 const mod = isMac ? '⌘' : 'Ctrl+'
 
@@ -359,6 +411,9 @@ const paletteItems = computed<PaletteItem[]>(() => {
     for (const k of store.catalog) out.push({ id: `k:${k.group}/${k.resource}`, group: tr('Recursos'), label: k.kind, sub: k.group || 'core', icon: icons[k.category] ? k.category : 'list', run: go({ type: 'resource', kind: k }) })
   }
   out.push({ id: 'a:add', group: tr('Ações'), label: tr('Adicionar cluster (kubeconfig ou Rancher)'), icon: 'plus', run: () => { rancherKeyFor.value = ''; showKubeconfigs.value = true } })
+  out.push({ id: 'a:zoomin', group: tr('Ações'), label: tr('Aumentar a interface'), icon: 'plus', keys: `${mod}+`, run: zoomIn })
+  out.push({ id: 'a:zoomout', group: tr('Ações'), label: tr('Diminuir a interface'), icon: 'collapse', keys: `${mod}-`, run: zoomOut })
+  out.push({ id: 'a:zoomreset', group: tr('Ações'), label: tr('Tamanho normal da interface'), icon: 'refresh', keys: `${mod}0`, run: zoomReset })
   out.push({ id: 'a:settings', group: tr('Ações'), label: tr('Ajustes'), sub: 'English / Português', icon: 'sliders', run: () => (showSettings.value = true) })
   out.push({ id: 'a:coffee', group: tr('Ações'), label: tr('Pague um café'), sub: tr('apoie o projeto'), icon: 'coffee', run: donate })
   out.push({ id: 'a:help', group: tr('Ações'), label: tr('Atalhos de teclado'), icon: 'keyboard', keys: '?', run: () => (showHelp.value = true) })
@@ -395,6 +450,8 @@ function onGlobalKey(e: KeyboardEvent) {
   if (showPalette.value || dialog.value) return
   const w = ws.value
   if (modKey && w) {
+    if (!e.shiftKey && e.key === '[' && !typing) { e.preventDefault(); goHistory(-1); return }
+    if (!e.shiftKey && e.key === ']' && !typing) { e.preventDefault(); goHistory(1); return }
     if (k === 't' && !e.shiftKey) { e.preventDefault(); openMainTab(w, w.focus, { type: 'overview' }); return }
     if (k === 'w' && !e.shiftKey) {
       e.preventDefault()
@@ -411,6 +468,15 @@ function onGlobalKey(e: KeyboardEvent) {
   else if (e.key === 'Escape' && showHelp.value) showHelp.value = false
 }
 onMounted(() => window.addEventListener('keydown', onGlobalKey))
+// Interface size, like VS Code: ⌘= / ⌘- / ⌘0 (Ctrl elsewhere), even while typing.
+function onZoomKey(e: KeyboardEvent) {
+  if (!(isMac ? e.metaKey : e.ctrlKey) || e.altKey) return
+  if (e.key === '=' || e.key === '+') { e.preventDefault(); e.stopPropagation(); zoomIn() }
+  else if (e.key === '-' || e.key === '_') { e.preventDefault(); e.stopPropagation(); zoomOut() }
+  else if (e.key === '0') { e.preventDefault(); e.stopPropagation(); zoomReset() }
+}
+onMounted(() => window.addEventListener('keydown', onZoomKey, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onZoomKey, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
 
 // ---- Dock --------------------------------------------------------------------
@@ -432,6 +498,13 @@ function backToDock(id: string) {
 // Hosts of closed tabs go once their components have unmounted.
 watch(() => tabs.value.map((t) => t.id), (ids) => dropHosts(new Set(ids)), { flush: 'post' })
 function openTab(t: NewDockTab) {
+  // The same logs again: go back to the open tab instead of a second stream.
+  if (t.type === 'logs') {
+    const key = (x: { pod: string; container: string }[]) => x.map((p) => `${p.pod}/${p.container}`).sort().join(',')
+    const same = tabs.value.find((o) => o.type === 'logs' && o.cluster === active.value && o.namespace === t.namespace
+      && !!o.previous === !!t.previous && key(o.targets) === key(t.targets))
+    if (same) { activeTab.value = same.id; return }
+  }
   const tab = { ...t, cluster: active.value } as DockTab
   tabs.value.push(tab)
   activeTab.value = tab.id
@@ -447,6 +520,25 @@ watch(active, (c) => {
   const mine = clusterTabs(c)
   activeTab.value = mine.find((t) => t.id === remembered)?.id ?? mine.at(-1)?.id ?? ''
 })
+// YAML editing opens as a dock tab (below the list), one tab per object.
+const editDirty = new Set<string>()
+function openEdit(e: { kind?: resources.Ref; kindName?: string; namespace?: string; name?: string; initialYaml?: string }) {
+  const same = e.name
+    ? tabs.value.find((t) => t.type === 'edit' && t.cluster === active.value && t.name === e.name && t.namespace === e.namespace
+      && t.kind?.group === e.kind?.group && t.kind?.resource === e.kind?.resource)
+    : undefined
+  if (same) { activeTab.value = same.id; return }
+  openTab({
+    id: newId(), type: 'edit', ...e,
+    title: e.name ? `${e.kindName ?? ''}: ${e.name}`.replace(/^: /, '') : tr('Novo {k}', { k: e.kindName ?? '' }),
+  })
+}
+/** Close a dock tab; an editor with unapplied changes asks first. */
+function closeDockTab(id: string) {
+  if (!editDirty.has(id)) return closeTab(id)
+  const t = tabs.value.find((x) => x.id === id)
+  confirm(tr('Fechar {a} sem aplicar as alterações?', { a: t?.title ?? '' }), async () => { editDirty.delete(id); closeTab(id) }, true)
+}
 const newTerminal = () => openTab({ id: newId(), type: 'shell', title: `local · ${active.value}` })
 
 // ---- Confirm / prompt dialog -------------------------------------------------
@@ -476,7 +568,7 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
   const ns = row.namespace ?? ''
   switch (action) {
     case 'edit':
-      editing.value = { cluster: active.value, kind: k, namespace: ns, name: row.name, key: newId() }
+      openEdit({ kind: k, kindName: k.kind, namespace: ns || undefined, name: row.name })
       break
     case 'logs':
       if (k.group === '' && k.resource === 'pods') {
@@ -509,6 +601,19 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
         async () => openTab({ id: newId(), type: 'shell', title: `node ${row.name}`, node: row.name }),
         true,
       )
+      break
+    case 'restartpod':
+      // A controlled pod comes back right away; a bare pod would just be gone.
+      if (row.owner) {
+        confirm(tr('Reiniciar o pod {a}? Ele é excluído e o {k} {o} cria outro no lugar.', { a: row.name, k: row.owner.kind, o: row.owner.name }),
+          async () => { await Delete(c, k, ns, row.name, false); flash(tr('{a} reiniciando', { a: row.name })) }, isProd(c))
+      } else {
+        confirm(tr('O pod {a} não tem controlador: excluir não cria outro no lugar. Excluir mesmo assim?', { a: row.name }),
+          async () => { await Delete(c, k, ns, row.name, false); flash(tr('{a} excluído', { a: row.name })) }, true)
+      }
+      break
+    case 'kubectl':
+      kubectlFor.value = { kind: k, row }
       break
     case 'delete':
       confirm(tr('Excluir {a} {b}?', { a: k.kind, b: row.name }), async () => { await Delete(c, k, ns, row.name, false); flash(tr('{a} excluído', { a: row.name })) }, true)
@@ -559,7 +664,6 @@ function bulkDelete(rows: Row[], k: resources.Kind) {
   }, true)
 }
 
-const editorPanel = usePanelWidth('editor', 640)
 
 const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamespaces.value.join(', ') : tr('todos os namespaces')))
 </script>
@@ -568,7 +672,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
   <div class="flex h-full flex-col bg-zinc-950 text-zinc-200">
     <div
       v-if="active && (isProd(active) || isReadOnly(active))"
-      class="flex h-5 shrink-0 items-center justify-center gap-2 text-[10px] font-semibold tracking-[0.18em] uppercase"
+      class="flex h-5 shrink-0 items-center justify-center gap-2 text-xs font-semibold"
       :class="isProd(active) ? 'bg-rose-700 text-rose-50' : 'bg-zinc-800 text-zinc-300'"
     >
       <span v-if="isProd(active)">{{ tr('Produção') }} · {{ clusterLabel(active) }}</span>
@@ -588,7 +692,8 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
                 />
                 <div class="flex min-w-0 flex-col" :style="paneStyle(pi)" @mousedown.capture="ws.focus = pi">
                   <TabStrip
-                    :pane="pi" :tabs="p.tabs" :active="p.active" :focused="ws.panes.length > 1 && ws.focus === pi" :label="tabLabel"
+                    :pane="pi" :tabs="p.tabs" :active="p.active" :focused="ws.panes.length > 1 && ws.focus === pi" :label="tabLabel" :nav="ws.focus === pi ? { back: !!historyOf(active)?.back.length, forward: !!historyOf(active)?.fwd.length } : undefined"
+                    @back="goHistory(-1)" @forward="goHistory(1)"
                     :split-state="ws.panes.length === 1 ? 'can-split' : pi === ws.panes.length - 1 ? 'can-unsplit' : 'none'"
                     @select="(id) => { p.active = id; ws!.focus = pi }" @close="(id) => closeMain(pi, id)"
                     @new="openMainTab(ws!, pi, { type: 'overview' })" @split="split(ws!)" @unsplit="unsplit(ws!)"
@@ -608,7 +713,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
                             :focus="t.focus" :focused="pi === ws!.focus" @focus-done="t.focus = undefined"
                             @action="(a, r, k) => onAction(a, r, k ?? resourceKind(t))" @bulk-delete="(rows) => bulkDelete(rows, resourceKind(t))"
                             @navigate="(n) => navigate(n, pi)" @container="onContainer"
-                            @create="editing = { cluster: active, initialYaml: createTemplate(resourceKind(t)), key: newId() }"
+                            @create="openEdit({ kindName: resourceKind(t).kind, initialYaml: createTemplate(resourceKind(t)) })"
                           />
                         </div>
                       </template>
@@ -650,7 +755,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-sm text-zinc-100" :title="c.name">{{ clusterLabel(c.name) }}</span>
                       <span class="block truncate text-xs text-zinc-500">{{ c.server }}</span>
-                      <span class="mt-0.5 inline-block rounded bg-zinc-800 px-1.5 text-[10px] text-zinc-400">{{ c.auth }}</span>
+                      <span class="mt-0.5 inline-block rounded bg-zinc-800 px-1.5 text-[0.625rem] text-zinc-400">{{ c.auth }}</span>
                     </span>
                     <span v-if="connecting === c.name" class="h-4 w-4 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
                   </button>
@@ -662,31 +767,18 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
             </div>
           </section>
 
-          <section v-if="editing && active" class="relative shrink-0 border-l border-zinc-800" :style="{ width: `${editorPanel.width.value}px` }">
-            <div
-              class="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-sky-500/40"
-              :class="editorPanel.dragging.value && 'bg-sky-500/60'"
-              :title="tr('Arraste para redimensionar (duplo clique: tamanho padrão)')"
-              @mousedown="editorPanel.start" @dblclick="editorPanel.reset"
-            />
-            <YamlEditor
-              :key="editing.key" :cluster="editing.cluster" :kind="editing.kind" :namespace="editing.namespace"
-              :name="editing.name" :initial-yaml="editing.initialYaml"
-              @close="editing = null" @applied="flash(tr('Aplicado com sucesso'))"
-            />
-          </section>
         </div>
 
         <Dock
           v-if="active" v-model:active="activeTab" v-model:maximized="dockMax"
-          :cluster="active" :tabs="dockTabs" @close="closeTab" @new-terminal="newTerminal"
+          :cluster="active" :tabs="dockTabs" @close="closeDockTab" @new-terminal="newTerminal"
           @menu="openDockMenu" @drop-back="backToDock"
         />
       </main>
     </div>
 
     <!-- Status bar -->
-    <footer class="flex h-6 shrink-0 items-center gap-3 border-t border-zinc-800 bg-zinc-925 px-3 text-[11px] text-zinc-500">
+    <footer class="flex h-6 shrink-0 items-center gap-3 border-t border-zinc-800 bg-zinc-925 px-3 text-[0.6875rem] text-zinc-500">
       <template v-if="active">
         <span class="flex items-center gap-1.5 text-zinc-300"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />{{ active }}</span>
         <span>{{ server?.version }}</span>
@@ -701,7 +793,13 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
          Each talks to ITS tab's cluster (t.cluster), never the active one. -->
     <Teleport v-for="t in tabs" :key="t.id" :to="hostOf(t.id)">
       <LogViewer v-if="t.type === 'logs'" :cluster="t.cluster" :namespace="t.namespace" :targets="t.targets" :previous="t.previous" :note="t.note" />
-      <TerminalPane v-else :cluster="t.cluster" :target="t.target" :node="t.node" />
+      <TerminalPane v-else-if="t.type === 'shell'" :cluster="t.cluster" :target="t.target" :node="t.node" />
+      <YamlEditor
+        v-else-if="t.type === 'edit'" :cluster="t.cluster" :kind="t.kind" :kind-name="t.kindName" :namespace="t.namespace"
+        :name="t.name" :initial-yaml="t.initialYaml"
+        @close="editDirty.delete(t.id); closeTab(t.id)" @dirty="(d) => (d ? editDirty.add(t.id) : editDirty.delete(t.id))"
+        @applied="flash(tr('Aplicado com sucesso'))"
+      />
     </Teleport>
     <ContextMenu v-if="tabMenu" :x="tabMenu.x" :y="tabMenu.y" :title="tabMenu.title" :items="tabMenu.items" @select="tabMenu.run" @close="tabMenu = null" />
 
@@ -715,6 +813,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
     />
     <ShortcutsHelp v-if="showHelp" @close="showHelp = false" />
     <SettingsDialog v-if="showSettings" @close="showSettings = false" />
+    <KubectlDialog v-if="kubectlFor && active" :cluster="active" :kind="kubectlFor.kind" :row="kubectlFor.row" @close="kubectlFor = null" @terminal="newTerminal" />
     <ClusterLabelDialog v-if="labelFor" :cluster="labelFor" @close="labelFor = ''" />
     <UpdateDialog v-if="showUpdate && updateInfo" :info="updateInfo" @close="showUpdate = false" />
     <KubeconfigManager v-if="showKubeconfigs" :rancher="rancherKeyFor || undefined" @close="showKubeconfigs = false; rancherKeyFor = ''" @changed="store.load()" @connect="openCluster" />
@@ -722,7 +821,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
     <!-- Dialog -->
     <div v-if="dialog" class="fixed inset-0 z-50 grid place-items-center bg-black/60 backdrop-blur-[2px]" @click.self="dialog = null">
       <div class="w-[420px] rounded-xl border border-zinc-800 bg-zinc-900 p-5 text-sm shadow-2xl">
-        <p v-if="dialog.typeName" class="mb-2 text-[11px] font-semibold tracking-wider text-rose-400 uppercase">{{ tr('Cluster de produção') }}</p>
+        <p v-if="dialog.typeName" class="mb-2 text-xs font-semibold text-rose-400">{{ tr('Cluster de produção') }}</p>
         <p class="mb-4 text-zinc-100">{{ dialog.title }}</p>
         <input
           v-if="dialog.input !== undefined" v-model.number="dialog.input" type="number" min="0" autofocus

@@ -54,7 +54,7 @@ const usageOf = (r: Row) => usage.value.get(`${r.namespace ?? ''}/${r.name}`)
     @container="(a, c, r) => emit('container', a, c, r)"
   />
   <aside v-else class="flex h-full w-[480px] shrink-0 flex-col border-l border-zinc-800 bg-zinc-925">
-    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-800 px-4 text-[13px]">
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-800 px-4 text-[0.8125rem]">
       <button v-if="back" class="grid h-7 w-7 -ml-2 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100" :title="tr('Voltar para {a}', { a: back })" @click="emit('back')">
         <Icon name="back" :size="15" />
       </button>

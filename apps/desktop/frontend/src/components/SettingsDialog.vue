@@ -4,10 +4,13 @@ import { onMounted, ref } from 'vue'
 import { Prefs, SetNodeShell, SetUpdateCheck } from '../../wailsjs/go/api/AppAPI'
 import { errMsg } from '@/lib/bridge'
 import { lang, tr, type Lang } from '@/lib/i18n'
+import { zoom, zoomIn, zoomOut, zoomReset, ZOOM_MAX, ZOOM_MIN } from '@/lib/zoom'
 
 const emit = defineEmits<{ close: [] }>()
 
 const updates = ref(true)
+const reopen = ref((() => { try { return localStorage.getItem('leme:reopen') !== '0' } catch { return true } })())
+const saveReopen = () => { try { localStorage.setItem('leme:reopen', reopen.value ? '1' : '0') } catch { /* storage unavailable */ } }
 const shellOn = ref(true)
 const image = ref('')
 const defaultImage = ref('')
@@ -44,7 +47,7 @@ async function saveShell() {
       </div>
       <div class="grid gap-5 px-4 py-4 text-xs">
         <section class="grid gap-2">
-          <h3 class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Idioma') }}</h3>
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Idioma') }}</h3>
           <div class="flex gap-1.5">
             <button
               v-for="[v, l] in ([['pt', 'Português'], ['en', 'English']] as [Lang, string][])" :key="v"
@@ -56,7 +59,26 @@ async function saveShell() {
         </section>
 
         <section class="grid gap-2">
-          <h3 class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Atualizações') }}</h3>
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Tamanho da interface') }}</h3>
+          <div class="flex items-center gap-1.5">
+            <button class="grid h-7 w-7 place-items-center rounded-md border border-zinc-800 text-zinc-300 hover:border-zinc-600 disabled:opacity-40" :disabled="zoom <= ZOOM_MIN" :title="tr('Diminuir')" @click="zoomOut">−</button>
+            <span class="w-14 text-center text-zinc-200 tabular-nums">{{ Math.round(zoom * 100) }}%</span>
+            <button class="grid h-7 w-7 place-items-center rounded-md border border-zinc-800 text-zinc-300 hover:border-zinc-600 disabled:opacity-40" :disabled="zoom >= ZOOM_MAX" :title="tr('Aumentar')" @click="zoomIn">+</button>
+            <button class="ml-1 rounded-md px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40" :disabled="zoom === 1" @click="zoomReset">{{ tr('Normal') }}</button>
+          </div>
+          <p class="text-zinc-500">{{ tr('Atalhos: ⌘+ e ⌘- para mudar, ⌘0 para voltar ao normal (Ctrl no Windows e no Linux).') }}</p>
+        </section>
+
+        <section class="grid gap-2">
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Ao abrir') }}</h3>
+          <label class="flex items-center gap-2 text-zinc-300">
+            <input v-model="reopen" type="checkbox" class="accent-sky-500" @change="saveReopen" />
+            {{ tr('Reabrir o último cluster usado') }}
+          </label>
+        </section>
+
+        <section class="grid gap-2">
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Atualizações') }}</h3>
           <label class="flex items-center gap-2 text-zinc-300">
             <input v-model="updates" type="checkbox" class="accent-sky-500" @change="saveUpdates" />
             {{ tr('Avisar quando houver uma versão nova (uma consulta anônima ao GitHub por dia)') }}
@@ -64,14 +86,14 @@ async function saveShell() {
         </section>
 
         <section class="grid gap-2">
-          <h3 class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Shell no node (pod privilegiado temporário)') }}</h3>
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Shell no node (pod privilegiado temporário)') }}</h3>
           <label class="flex items-center gap-2 text-zinc-300">
             <input v-model="shellOn" type="checkbox" class="accent-sky-500" /> {{ tr('Permitir abrir shell root nos nodes') }}
           </label>
           <label class="grid gap-1 text-zinc-400">{{ tr('Imagem do pod (fixada por digest)') }}
             <input
               v-model="image" :disabled="!shellOn" :placeholder="defaultImage" spellcheck="false"
-              class="h-8 rounded-md border border-zinc-800 bg-zinc-950 px-2 font-mono text-[11px] text-zinc-200 outline-none focus:border-sky-600 disabled:opacity-50"
+              class="h-8 rounded-md border border-zinc-800 bg-zinc-950 px-2 font-mono text-[0.6875rem] text-zinc-200 outline-none focus:border-sky-600 disabled:opacity-50"
             />
           </label>
           <p class="text-zinc-500">{{ tr('Deixe vazio para usar a imagem padrão. Para um registry interno, use uma imagem fixada por digest.') }}</p>

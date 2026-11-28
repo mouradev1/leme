@@ -44,7 +44,7 @@ function undo(rev: ops.Revision | null) {
 <template>
   <section class="border-b border-zinc-800/70 px-4 py-3 text-xs">
     <div class="mb-2 flex items-center gap-2">
-      <h3 class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Rollout') }}</h3>
+      <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Rollout') }}</h3>
       <span v-if="data" :class="data.failed ? 'text-rose-400' : data.done ? 'text-emerald-400' : 'text-sky-300'">{{ data.message }}</span>
       <button
         v-if="canUndo" class="ml-auto rounded border border-zinc-700 px-2 py-0.5 text-zinc-300 hover:border-zinc-500 hover:text-zinc-100"

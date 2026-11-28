@@ -144,7 +144,7 @@ async function reveal(path: string) {
               v-model="name" :placeholder="tr('Nome do arquivo (opcional)')"
               class="h-8 w-56 rounded-md border border-zinc-800 bg-zinc-950 px-2 text-xs outline-none focus:border-sky-600"
             />
-            <span v-if="content && !looksLikeKubeconfig" class="text-[11px] text-amber-300">{{ tr('Isso não parece um kubeconfig.') }}</span>
+            <span v-if="content && !looksLikeKubeconfig" class="text-[0.6875rem] text-amber-300">{{ tr('Isso não parece um kubeconfig.') }}</span>
             <button
               class="ml-auto h-8 rounded-md bg-sky-600 px-4 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
               :disabled="busy || !content.trim()" @click="savePasted"
@@ -183,8 +183,8 @@ async function reveal(path: string) {
 
         <!-- Sources -->
         <div class="mt-5 mb-2 flex items-center gap-2">
-          <h3 class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">{{ tr('Fontes de clusters') }}</h3>
-          <span class="text-[11px] text-zinc-600">{{ tr('{a} arquivo(s) · {b} cluster(s)', { a: files.length, b: totalClusters }) }}</span>
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Fontes de clusters') }}</h3>
+          <span class="text-[0.6875rem] text-zinc-600">{{ tr('{a} arquivo(s) · {b} cluster(s)', { a: files.length, b: totalClusters }) }}</span>
           <input
             v-if="files.length > 6" v-model="filter" :placeholder="tr('Buscar cluster ou arquivo…')"
             class="ml-auto h-7 w-52 rounded-md border border-zinc-800 bg-zinc-950 px-2 text-xs outline-none focus:border-sky-600"
@@ -213,12 +213,12 @@ async function reveal(path: string) {
                   nenhum cluster novo: {{ f.shadowed.join(', ') }} já vem de outro arquivo
                 </span>
                 <span v-else-if="!f.names.length" class="text-xs text-zinc-500">{{ tr('arquivo sem clusters') }}</span>
-                <span v-if="f.names.length && f.shadowed.length" class="text-[11px] text-zinc-500" :title="f.shadowed.join(', ')">· {{ tr('{n} repetido(s)', { n: f.shadowed.length }) }}</span>
+                <span v-if="f.names.length && f.shadowed.length" class="text-[0.6875rem] text-zinc-500" :title="f.shadowed.join(', ')">· {{ tr('{n} repetido(s)', { n: f.shadowed.length }) }}</span>
               </div>
-              <div class="mt-1 truncate font-mono text-[11px] text-zinc-500" :title="f.path">{{ shortPath(f) }}</div>
+              <div class="mt-1 truncate font-mono text-[0.6875rem] text-zinc-500" :title="f.path">{{ shortPath(f) }}</div>
             </div>
-            <span v-if="f.managed" class="mt-0.5 shrink-0 rounded bg-zinc-800 px-1.5 text-[10px] text-zinc-400">{{ tr('colado') }}</span>
-            <span v-else-if="!f.removable" class="mt-0.5 shrink-0 rounded bg-zinc-800 px-1.5 text-[10px] text-zinc-400">{{ tr('padrão') }}</span>
+            <span v-if="f.managed" class="mt-0.5 shrink-0 rounded bg-zinc-800 px-1.5 text-[0.625rem] text-zinc-400">{{ tr('colado') }}</span>
+            <span v-else-if="!f.removable" class="mt-0.5 shrink-0 rounded bg-zinc-800 px-1.5 text-[0.625rem] text-zinc-400">{{ tr('padrão') }}</span>
             <button
               v-if="f.exists" class="grid h-6 w-6 shrink-0 place-items-center rounded text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100"
               :title="tr('Mostrar no {a}', { a: fileManager })" @click="reveal(f.path)"
@@ -231,7 +231,7 @@ async function reveal(path: string) {
           </li>
           <li v-if="!shownFiles.length" class="px-3 py-3 text-xs text-zinc-500">{{ tr('Nada encontrado para "{q}".', { q: filter }) }}</li>
         </ul>
-        <p class="mt-2 text-[11px] text-zinc-600">{{ tr('Clique num cluster para conectar. Se dois arquivos tiverem um cluster com o mesmo nome, vale o primeiro da lista (igual ao kubectl).') }}</p>
+        <p class="mt-2 text-[0.6875rem] text-zinc-600">{{ tr('Clique num cluster para conectar. Se dois arquivos tiverem um cluster com o mesmo nome, vale o primeiro da lista (igual ao kubectl).') }}</p>
       </div>
     </div>
   </div>

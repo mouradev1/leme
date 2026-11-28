@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import './style.css'
 import './lib/theme' // applies data-theme before mount
+import './lib/zoom' // applies the saved interface size before mount
 import { lang } from './lib/i18n'
 
 createApp(App).use(createPinia()).mount('#app')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Compact Monaco editor that grows with its content (3–18 lines). */
+import { px, zoom } from '@/lib/zoom'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api'
 import { loadMonaco } from '@/lib/monaco'
@@ -12,10 +13,14 @@ const host = ref<HTMLElement | null>(null)
 const height = ref(64)
 const editor = shallowRef<Monaco.editor.IStandaloneCodeEditor | null>(null)
 const LINE = 19
+watch(zoom, () => {
+  editor.value?.updateOptions({ fontSize: px(12), lineHeight: px(LINE) })
+  fit()
+})
 
 function fit() {
   const lines = editor.value?.getModel()?.getLineCount() ?? 1
-  height.value = Math.min(Math.max(lines, 3), 18) * LINE + 10
+  height.value = Math.min(Math.max(lines, 3), 18) * px(LINE) + 10
 }
 
 onMounted(async () => {
@@ -30,8 +35,8 @@ onMounted(async () => {
     minimap: { enabled: false },
     scrollBeyondLastLine: false,
     lineNumbersMinChars: 3,
-    fontSize: 12,
-    lineHeight: LINE,
+    fontSize: px(12),
+    lineHeight: px(LINE),
     renderLineHighlight: 'none',
     overviewRulerLanes: 0,
     scrollbar: { alwaysConsumeMouseWheel: false, verticalScrollbarSize: 8 },

@@ -18,7 +18,7 @@ const s = (sev: string) => style[(sev in style ? sev : 'info') as keyof typeof s
   <section v-if="items.length" class="space-y-2">
     <div v-for="(d, i) in items" :key="i" class="rounded-lg border px-3 py-2.5 text-xs" :class="s(d.severity).box">
       <div class="flex items-start gap-2">
-        <span class="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold" :class="s(d.severity).iconCls">{{ s(d.severity).icon }}</span>
+        <span class="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full text-[0.625rem] font-bold" :class="s(d.severity).iconCls">{{ s(d.severity).icon }}</span>
         <div class="min-w-0 flex-1">
           <p class="font-medium" :class="s(d.severity).title">
             <span v-if="d.container" class="font-mono text-zinc-400">{{ d.container }}: </span>{{ d.title }}
