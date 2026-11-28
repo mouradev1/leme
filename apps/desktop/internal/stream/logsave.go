@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/kubernetes"
@@ -84,4 +85,32 @@ func CreatePrivate(path string) (*os.File, error) {
 	}
 	_ = f.Chmod(0o600) // an existing file keeps its old mode otherwise
 	return f, nil
+}
+
+// TailLines reads the last n lines of one container's log (at most 256 KiB).
+func TailLines(ctx context.Context, kube kubernetes.Interface, ns, pod, container string, n int64) ([]string, error) {
+	limit := int64(256 << 10)
+	rc, err := kube.CoreV1().Pods(ns).GetLogs(pod, &corev1.PodLogOptions{Container: container, TailLines: &n, LimitBytes: &limit}).Stream(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	out := []string{}
+	r := bufio.NewReaderSize(rc, 32<<10)
+	for {
+		line, err := r.ReadString('\n')
+		if len(line) > 0 {
+			line = strings.TrimRight(line, "\r\n")
+			if len(line) > 4096 {
+				line = line[:4096] + " …"
+			}
+			out = append(out, line)
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return out, nil
+			}
+			return out, err
+		}
+	}
 }

@@ -11,6 +11,7 @@ import { Close, OpenExec, OpenLocal, OpenNodeShell, Resize, Write } from '../../
 import type { terminal } from '../../wailsjs/go/models'
 import { b64ToBytes, errMsg, newId, on } from '@/lib/bridge'
 import { terminalTheme, theme } from '@/lib/theme'
+import { px, zoom } from '@/lib/zoom'
 import { ClipboardGetText, ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
 
@@ -28,6 +29,8 @@ let term: Terminal | null = null
 let ro: ResizeObserver | null = null
 
 watch(theme, () => term && (term.options.theme = terminalTheme()))
+let refit = () => {}
+watch(zoom, () => { if (term) { term.options.fontSize = px(13); refit() } })
 
 // Copy/paste. xterm draws its own selection, which the system's Copy command
 // can't see, so copying goes through the native clipboard:
@@ -82,7 +85,7 @@ function onMenu(a: MenuAction) {
 onMounted(async () => {
   const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')])
   term = new Terminal({
-    fontSize: 13,
+    fontSize: px(13),
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     cursorBlink: true,
     scrollback: 5000, // bounded: each line costs memory in the WebView
@@ -93,6 +96,7 @@ onMounted(async () => {
   term.loadAddon(fit)
   term.open(host.value!)
   fit.fit()
+  refit = () => fit.fit()
 
   // Subscribe before opening so no early output (the prompt) is lost.
   offs.push(on<string>(`term:${id}:data`, (b64) => term?.write(b64ToBytes(b64))))

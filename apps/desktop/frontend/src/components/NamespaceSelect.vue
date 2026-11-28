@@ -103,7 +103,7 @@ function onEnter() {
         </button>
         <div class="my-1 border-t border-zinc-800" />
         <template v-for="[g, list] in groups ?? [['', filtered]]" :key="g">
-        <div v-if="g" class="group/p flex items-center gap-2 px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+        <div v-if="g" class="group/p flex items-center gap-2 px-3 pt-2 pb-1 text-xs font-semibold text-zinc-500">
           <span class="min-w-0 flex-1 truncate" :title="tr('Projeto do Rancher: {a}', { a: g })">{{ g }}</span>
           <button class="hidden rounded px-1.5 font-normal tracking-normal normal-case text-zinc-400 group-hover/p:block hover:bg-zinc-700 hover:text-zinc-100" @click="selectProject(list)">{{ tr('selecionar projeto') }}</button>
         </div>
@@ -113,11 +113,11 @@ function onEnter() {
           @click="toggle(ns)"
         >
           <span
-            class="grid h-3.5 w-3.5 place-items-center rounded-sm border text-[10px]"
+            class="grid h-3.5 w-3.5 place-items-center rounded-sm border text-[0.625rem]"
             :class="model.includes(ns) ? 'border-sky-500 bg-sky-500 text-white' : 'border-zinc-600'"
           ><Icon v-if="model.includes(ns)" name="check" :size="11" /></span>
           <span class="min-w-0 flex-1 truncate">{{ ns }}</span>
-          <button class="hidden rounded px-1.5 text-[10px] text-zinc-400 group-hover:block hover:bg-zinc-700 hover:text-zinc-100" @click.stop="only(ns)">
+          <button class="hidden rounded px-1.5 text-[0.625rem] text-zinc-400 group-hover:block hover:bg-zinc-700 hover:text-zinc-100" @click.stop="only(ns)">
             {{ tr('somente') }}
           </button>
         </div>

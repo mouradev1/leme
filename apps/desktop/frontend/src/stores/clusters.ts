@@ -42,6 +42,7 @@ export const useClusters = defineStore('clusters', () => {
       server.value = await Connect(name) // runs exec plugins / SSO on first use
       const [kinds, nss] = await Promise.all([Catalog(name), Namespaces(name)])
       active.value = name
+      try { localStorage.setItem('leme:last-cluster', name) } catch { /* storage unavailable */ }
       catalog.value = kinds
       namespaces.value = nss
       selectedNamespaces.value = readNs(name).filter((n) => nss.includes(n))

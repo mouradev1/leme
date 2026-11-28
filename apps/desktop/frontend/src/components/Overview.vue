@@ -83,22 +83,22 @@ const recentWarnings = computed(() => {
       <button class="card text-left" @click="emit('navigate', { kind: 'Node' })">
         <div class="card-label">{{ tr('Nodes') }}</div>
         <div class="card-value">{{ nodeReady }}<span class="text-base text-zinc-500"> / {{ nodes.rows.value.length }}</span></div>
-        <div class="text-[11px] text-zinc-500">{{ tr('prontos') }}</div>
+        <div class="text-[0.6875rem] text-zinc-500">{{ tr('prontos') }}</div>
       </button>
       <button class="card text-left" @click="emit('navigate', { kind: 'Pod' })">
         <div class="card-label">{{ tr('Pods') }}</div>
         <div class="card-value">{{ pods.rows.value.length }}</div>
-        <div class="truncate text-[11px] text-zinc-500">{{ podPhases.slice(0, 3).map(([s, n]) => `${n} ${s}`).join(' · ') }}</div>
+        <div class="truncate text-[0.6875rem] text-zinc-500">{{ podPhases.slice(0, 3).map(([s, n]) => `${n} ${s}`).join(' · ') }}</div>
       </button>
       <div class="card">
         <div class="card-label">{{ tr('CPU em uso') }}</div>
         <div class="card-value">{{ available ? cpu(totals.cpu) : '—' }}</div>
-        <div class="text-[11px] text-zinc-500">{{ available ? tr('soma dos nodes') : tr('metrics-server ausente') }}</div>
+        <div class="text-[0.6875rem] text-zinc-500">{{ available ? tr('soma dos nodes') : tr('metrics-server ausente') }}</div>
       </div>
       <div class="card">
         <div class="card-label">{{ tr('Memória em uso') }}</div>
         <div class="card-value">{{ available ? bytes(totals.mem) : '—' }}</div>
-        <div class="text-[11px] text-zinc-500">{{ tr('working set') }}</div>
+        <div class="text-[0.6875rem] text-zinc-500">{{ tr('working set') }}</div>
       </div>
     </div>
 
@@ -110,7 +110,7 @@ const recentWarnings = computed(() => {
         <span class="ml-auto flex flex-wrap gap-1 font-normal tracking-normal normal-case">
           <button
             v-for="[r, n] in problemGroups" :key="r"
-            class="rounded px-1.5 py-0.5 text-[11px]" :class="problemFilter === r ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-100'"
+            class="rounded px-1.5 py-0.5 text-[0.6875rem]" :class="problemFilter === r ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-100'"
             @click="problemFilter = problemFilter === r ? '' : r"
           >{{ r }} {{ n }}</button>
         </span>
@@ -174,6 +174,6 @@ const recentWarnings = computed(() => {
 <style scoped>
 @reference "../style.css";
 .card { @apply rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 transition hover:border-zinc-700; }
-.card-label { @apply text-[11px] font-semibold tracking-wider text-zinc-500 uppercase; }
+.card-label { @apply text-xs font-semibold text-zinc-500; }
 .card-value { @apply mt-1 text-2xl font-semibold text-zinc-100 tabular-nums; }
 </style>

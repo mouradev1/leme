@@ -74,14 +74,14 @@ const open = (p: { name: string; namespace: string }) => emit('navigate', { kind
 <template>
   <section class="border-b border-zinc-800/70 px-4 py-4 text-xs">
     <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-zinc-100">
-      {{ tr('Pods') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[10px] font-normal text-zinc-400">{{ pods.length }}</span>
-      <span v-if="pods.length" class="text-[11px] font-normal text-zinc-500">{{ tr('{n} prontos', { n: readyCount }) }}</span>
+      {{ tr('Pods') }} <span class="rounded-full bg-zinc-800 px-1.5 text-[0.625rem] font-normal text-zinc-400">{{ pods.length }}</span>
+      <span v-if="pods.length" class="text-[0.6875rem] font-normal text-zinc-500">{{ tr('{n} prontos', { n: readyCount }) }}</span>
       <span v-if="w.loading.value" class="animate-pulse text-xs font-normal text-zinc-500">{{ tr('carregando…') }}</span>
     </h3>
     <p v-if="selectorError || w.error.value" class="text-rose-300">{{ selectorError || w.error.value }}</p>
     <p v-else-if="!pods.length && !w.loading.value && ready" class="text-zinc-500">{{ tr('Nenhum pod.') }}</p>
     <table v-if="pods.length" class="w-full">
-      <thead class="text-left text-[11px] text-zinc-500">
+      <thead class="text-left text-[0.6875rem] text-zinc-500">
         <tr>
           <th class="py-1 pr-2 font-normal">{{ tr('Nome') }}</th>
           <th class="px-2 font-normal">{{ tr('Ready') }}</th>

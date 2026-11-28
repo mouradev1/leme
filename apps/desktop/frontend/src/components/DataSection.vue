@@ -108,7 +108,7 @@ async function save() {
   <section>
     <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-100">
       {{ tr('Data') }}
-      <span class="rounded-full bg-zinc-800 px-1.5 text-[10px] font-normal text-zinc-400">{{ keys.length + binary.length }}</span>
+      <span class="rounded-full bg-zinc-800 px-1.5 text-[0.625rem] font-normal text-zinc-400">{{ keys.length + binary.length }}</span>
       <button class="ml-auto text-zinc-500 hover:text-zinc-200" :title="tr('Recarregar do cluster')" @click="load"><Icon name="refresh" :size="13" /></button>
     </h3>
 

@@ -49,7 +49,7 @@ export function loadMonaco(): Promise<MonacoApi> {
       base: 'vs-dark',
       inherit: true,
       rules: [],
-      colors: { 'editor.background': '#09090b' },
+      colors: { 'editor.background': '#1e2225' },
     })
     monaco.editor.defineTheme('leme-light', {
       base: 'vs',

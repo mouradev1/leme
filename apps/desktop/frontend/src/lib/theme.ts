@@ -38,5 +38,5 @@ export function terminalTheme() {
         brightBlack: '#52525b', brightRed: '#e11d48', brightGreen: '#059669', brightYellow: '#ca8a04',
         brightBlue: '#2563eb', brightMagenta: '#c026d3', brightCyan: '#0891b2', brightWhite: '#18181b',
       }
-    : { background: '#09090b', foreground: '#e4e4e7', cursor: '#e4e4e7', selectionBackground: '#3f3f46' }
+    : { background: '#1e2225', foreground: '#d0d5d9', cursor: '#d0d5d9', selectionBackground: '#24577f' }
 }

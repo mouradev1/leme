@@ -57,7 +57,7 @@ export interface MetricsSnapshot {
 
 export type RowAction =
   | 'details' | 'edit' | 'copy' | 'delete' | 'logs' | 'shell' | 'nodeshell' | 'portforward'
-  | 'scale' | 'restart' | 'cordon' | 'uncordon' | 'drain'
+  | 'scale' | 'restart' | 'cordon' | 'uncordon' | 'drain' | 'restartpod' | 'kubectl'
 
 /** Jump to another resource list, e.g. clicking "Controlled By" or "Node". */
 export interface NavigateTarget {
@@ -80,6 +80,8 @@ export type View =
 export type DockTab =
   | { id: string; cluster: string; type: 'logs'; title: string; namespace: string; targets: { pod: string; container: string }[]; previous?: boolean; note?: string }
   | { id: string; cluster: string; type: 'shell'; title: string; target?: terminal.ExecTarget; node?: string }
+  // YAML editor; without kind/name it creates a new object from initialYaml.
+  | { id: string; cluster: string; type: 'edit'; title: string; kind?: resources.Ref; kindName?: string; namespace?: string; name?: string; initialYaml?: string }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 /** A tab as requested by the UI; the active cluster is stamped on open. */

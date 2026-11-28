@@ -2,13 +2,16 @@
 import { tr } from '@/lib/i18n'
 import { allowedIn, isReadOnly } from '@/lib/guard'
 import { addRecent } from '@/lib/recents'
+import { findProblems } from '@/lib/problems'
+import { px, zoom } from '@/lib/zoom'
+import { kindRank, pluralKind, sortKinds } from '@/lib/kinds'
 /**
  * Generic, virtualized resource list for ANY kind (built-in or CRD).
  * Columns come from the API server's Table printer (same as `kubectl get`);
  * we enrich them client-side: live metrics, owner links, container squares,
  * status colors, live age. Only visible rows hit the DOM.
  */
-import { computed, h, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import {
   FlexRender, getCoreRowModel, getSortedRowModel, useVueTable,
   type ColumnDef, type RowSelectionState, type SortingFn, type SortingState, type VisibilityState,
@@ -66,8 +69,44 @@ onBeforeUnmount(() => clearInterval(tick))
 
 // ---- filtering -------------------------------------------------------------
 const matcher = computed(() => makeMatcher(search.value, caseSensitive.value, regex.value))
+
+// Pods: one-click filters for what usually matters in an incident (same rules
+// as "Problems now" on the overview).
+type Quick = '' | 'problems' | 'restarted' | 'pending'
+const quick = ref<Quick>('')
+watch(() => props.kind.resource, () => (quick.value = ''))
+const quickSets = computed(() => {
+  if (!(props.kind.group === '' && props.kind.resource === 'pods')) return null
+  const cols = columns.value
+  const iStatus = cols.findIndex((c) => c.name.toLowerCase() === 'status')
+  const iRestarts = cols.findIndex((c) => c.name.toLowerCase() === 'restarts')
+  const problems = new Set(findProblems(cols, rows.value).map((p) => p.uid))
+  const restarted = new Set<string>()
+  const pending = new Set<string>()
+  for (const r of rows.value) {
+    if ((Number.parseInt(fmt(r.cells[iRestarts]), 10) || 0) > 0) restarted.add(r.uid)
+    if (/^Pending$|ContainerCreating|PodInitializing|^Init:/.test(fmt(r.cells[iStatus]))) pending.add(r.uid)
+  }
+  return { problems, restarted, pending }
+})
+const QUICK: [Exclude<Quick, ''>, string][] = [['problems', 'Com problema'], ['restarted', 'Reiniciaram'], ['pending', 'Pendentes']]
+
+// Kind tabs: the other common kinds of this section (Workloads, Config, Network...).
+const SKIP_SECTIONS = new Set(['Custom Resources', 'Other', 'Events', 'Namespaces', 'Nodes'])
+const kindTabs = computed(() => {
+  const sec = store.sections.find((s) => s.kinds.some((k) => k.group === props.kind.group && k.resource === props.kind.resource))
+  if (!sec || SKIP_SECTIONS.has(sec.name)) return []
+  const list = sortKinds(sec.kinds).filter((k) => kindRank(k) < 999).slice(0, 12)
+  return list.length > 1 ? list : []
+})
+
 const filtered = computed(() => {
   let list = rows.value
+  const qs = quickSets.value
+  if (qs && quick.value) {
+    const set = qs[quick.value]
+    list = list.filter((r) => set.has(r.uid))
+  }
   if (nsFilter.value.length > 1) {
     const set = new Set(nsFilter.value)
     list = list.filter((r) => set.has(r.namespace ?? ''))
@@ -225,13 +264,17 @@ const selectedRows = computed(() => table.getSelectedRowModel().rows.map((r) => 
 const tableRows = computed(() => table.getRowModel().rows)
 
 // ---- layout ----------------------------------------------------------------
-const ROW_H = 34
+const rowH = computed(() => px(34))
 const WIDTHS: Record<string, [string, number]> = {
   select: ['40px', 40], name: ['minmax(240px,3fr)', 240], namespace: ['minmax(120px,1fr)', 120],
   cpu: ['76px', 76], memory: ['86px', 86], 'c:Ready': ['100px', 100], 'c:Restarts': ['90px', 90],
   owner: ['minmax(110px,1fr)', 110], age: ['70px', 70], menu: ['44px', 44],
 }
-const tracks = computed(() => table.getVisibleLeafColumns().map((c) => WIDTHS[c.id] ?? ['minmax(100px,1fr)', 100]))
+const scalePx = (t: string) => t.replace(/(\d+)px/g, (_, n) => `${px(Number(n))}px`)
+const tracks = computed(() => table.getVisibleLeafColumns().map((c) => {
+  const [css, w] = WIDTHS[c.id] ?? ['minmax(100px,1fr)', 100]
+  return [scalePx(css), px(w)] as [string, number]
+}))
 const gridStyle = computed(() => ({ display: 'grid', gridTemplateColumns: tracks.value.map((t) => t[0]).join(' ') }))
 const minWidth = computed(() => `${tracks.value.reduce((s, t) => s + t[1], 0)}px`)
 
@@ -239,9 +282,11 @@ const scrollEl = ref<HTMLElement | null>(null)
 const virtualizer = useVirtualizer(computed(() => ({
   count: tableRows.value.length,
   getScrollElement: () => scrollEl.value,
-  estimateSize: () => ROW_H,
+  estimateSize: () => rowH.value,
   overscan: 12,
 })))
+
+watch(zoom, () => nextTick(() => virtualizer.value.measure())) // rows changed height
 
 // ---- details & menus ---------------------------------------------------------
 const selectedUid = ref('')
@@ -301,7 +346,6 @@ const menuItems = computed<MenuItem<RowAction>[]>(() => {
 function onAction(a: RowAction, row: Row) {
   if (a === 'details') return select(row)
   if (a === 'copy') return void ClipboardSetText(row.name)
-  if (a === 'edit') { selectedUid.value = ''; peek.value = null } // editor takes the side panel
   emit('action', a, row, props.kind)
 }
 
@@ -313,7 +357,7 @@ function bulkDelete() {
 // Keyboard (only in the focused pane, never while typing):
 // up/down or j/k move the selection, / searches, l s e f run actions, Delete deletes.
 const searchBox = ref<{ focus: () => void } | null>(null)
-const KEY_ACTION: Record<string, RowAction> = { l: 'logs', s: 'shell', e: 'edit', f: 'portforward', Delete: 'delete', Backspace: 'delete' }
+const KEY_ACTION: Record<string, RowAction> = { l: 'logs', s: 'shell', e: 'edit', f: 'portforward', r: 'restartpod', Delete: 'delete', Backspace: 'delete' }
 function move(step: number) {
   const list = tableRows.value
   if (!list.length) return
@@ -362,21 +406,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <div class="relative flex h-full min-w-0">
     <div class="flex min-w-0 flex-1 flex-col">
+      <!-- Kind tabs -->
+      <nav v-if="kindTabs.length" class="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-zinc-800 px-3 text-[0.8125rem] whitespace-nowrap">
+        <button
+          v-for="k in kindTabs" :key="`${k.group}/${k.resource}`"
+          class="-mb-px border-b-2 px-2.5 pb-1.5"
+          :class="k.group === kind.group && k.resource === kind.resource ? 'border-sky-500 text-zinc-100' : 'border-transparent text-zinc-400 hover:text-zinc-100'"
+          @click="emit('navigate', { kind: k.kind })"
+        >{{ pluralKind(k.kind) }}</button>
+      </nav>
+
       <!-- Toolbar -->
       <div class="flex flex-wrap items-center gap-2 border-b border-zinc-800/80 px-4 py-2.5">
-        <h1 class="text-[15px] font-semibold text-zinc-100">{{ kind.kind }}</h1>
-        <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 tabular-nums">
+        <h1 class="text-[0.9375rem] font-semibold text-zinc-100">{{ kind.kind }}</h1>
+        <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[0.6875rem] text-zinc-400 tabular-nums">
           {{ filtered.length }}<template v-if="filtered.length !== rows.length"> / {{ rows.length }}</template>
         </span>
         <span v-if="loading" class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" :title="tr('Carregando…')" />
-        <span v-if="metricsScope && !metricsOk" class="text-[11px] text-zinc-600" :title="tr('metrics-server não encontrado no cluster')">{{ tr('sem métricas') }}</span>
+        <div v-if="quickSets" class="flex items-center gap-1">
+          <button
+            v-for="[q, l] in QUICK" :key="q"
+            class="rounded border px-2 py-0.5 text-xs tabular-nums"
+            :class="quick === q ? 'border-sky-600 bg-sky-500/15 text-sky-200' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'"
+            :title="tr('Mostrar só estes pods (clique de novo para ver todos)')" @click="quick = quick === q ? '' : q"
+          >{{ tr(l) }} <span :class="quickSets[q].size && q === 'problems' ? 'text-rose-300' : 'text-zinc-500'">{{ quickSets[q].size }}</span></button>
+        </div>
+        <span v-if="metricsScope && !metricsOk" class="text-[0.6875rem] text-zinc-600" :title="tr('metrics-server não encontrado no cluster')">{{ tr('sem métricas') }}</span>
         <div class="ml-auto flex min-w-[420px] flex-1 items-center justify-end gap-2">
           <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="store.projects" :disabled="!kind.namespaced" />
           <div class="flex max-w-md min-w-0 flex-1">
             <SearchBox
               ref="searchBox" :shortcut="focused"
               v-model="search" v-model:case-sensitive="caseSensitive" v-model:regex="regex"
-              :placeholder="`Buscar ${kind.kind}…`" :error="matcher?.error"
+              :placeholder="tr('Buscar {k}…', { k: kind.kind })" :error="matcher?.error"
             />
           </div>
         </div>
@@ -391,11 +453,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <div v-if="error" class="border-b border-rose-900/50 bg-rose-950/40 px-4 py-1.5 text-xs text-rose-300">{{ error }}</div>
 
       <!-- Grid -->
-      <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto text-[13px]" @click="onBlankClick">
+      <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto text-[0.8125rem]" @click="onBlankClick">
         <div :style="{ minWidth }">
           <div
             v-for="hg in table.getHeaderGroups()" :key="hg.id" :style="gridStyle" data-header
-            class="sticky top-0 z-10 h-9 items-center border-b border-zinc-800 bg-zinc-925/95 text-[11px] font-medium text-zinc-400 backdrop-blur"
+            class="sticky top-0 z-10 h-9 items-center border-b border-zinc-800 bg-zinc-925/95 text-[0.6875rem] font-medium text-zinc-400 backdrop-blur"
           >
             <div
               v-for="header in hg.headers" :key="header.id"
@@ -415,7 +477,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               :class="tableRows[v.index].id === selectedUid
                 ? 'bg-sky-500/10 shadow-[inset_2px_0_0_var(--color-sky-400)]'
                 : tableRows[v.index].getIsSelected() ? 'bg-sky-500/5' : 'hover:bg-zinc-800/40'"
-              :style="{ ...gridStyle, height: `${ROW_H}px`, transform: `translateY(${v.start}px)` }"
+              :style="{ ...gridStyle, height: `${rowH}px`, transform: `translateY(${v.start}px)` }"
               @click="select(tableRows[v.index].original)"
               @dblclick="onAction('edit', tableRows[v.index].original)"
               @contextmenu.prevent="openMenu($event, tableRows[v.index].original)"
@@ -470,7 +532,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <Teleport to="body">
       <div v-if="colMenu" class="fixed inset-0 z-[55]" @mousedown.self="colMenu = null">
         <div class="absolute w-56 rounded-lg border border-zinc-800 bg-zinc-900 py-1 text-xs shadow-2xl shadow-black/60" :style="{ left: `${Math.max(8, colMenu.x)}px`, top: `${colMenu.y}px` }">
-          <div class="px-3 pt-1 pb-2 text-[11px] text-zinc-500">{{ tr('Colunas visíveis') }}</div>
+          <div class="px-3 pt-1 pb-2 text-[0.6875rem] text-zinc-500">{{ tr('Colunas visíveis') }}</div>
           <label
             v-for="c in table.getAllLeafColumns().filter((c) => c.getCanHide())" :key="c.id"
             class="flex cursor-pointer items-center gap-2 px-3 py-1.5 hover:bg-zinc-800"

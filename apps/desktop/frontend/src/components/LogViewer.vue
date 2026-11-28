@@ -12,6 +12,7 @@ import { useVirtualizer } from '@tanstack/vue-virtual'
 import { stream } from '../../wailsjs/go/models'
 import { SaveLogs, SaveText } from '../../wailsjs/go/api/StreamAPI'
 import { useLogStream } from '@/composables/useLogStream'
+import { px, zoom } from '@/lib/zoom'
 import type { LogLine } from '@/lib/types'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
 import Icon from './Icon.vue'
@@ -126,11 +127,11 @@ const scrollEl = ref<HTMLElement | null>(null)
 const virtualizer = useVirtualizer(computed(() => ({
   count: visible.value.length,
   getScrollElement: () => scrollEl.value,
-  estimateSize: () => 18,
+  estimateSize: () => px(18),
   overscan: 30,
 })))
 const measure = (el: unknown) => { if (el instanceof Element) virtualizer.value.measureElement(el) }
-watch([wrap, pretty], () => nextTick(() => virtualizer.value.measure()))
+watch([wrap, pretty, zoom], () => nextTick(() => virtualizer.value.measure()))
 
 watch(visible, async () => {
   if (!follow.value || !visible.value.length) return
@@ -204,7 +205,7 @@ const savedErr = ref(false)
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-zinc-800 px-3 py-1.5 text-xs text-zinc-400">
       <div class="flex items-center rounded bg-zinc-900 pr-1" :class="matcher?.error && 'ring-1 ring-rose-600'">
         <input v-model="search" :placeholder="regex ? tr('Expressão regular…') : tr('Buscar nos logs…')" class="w-52 bg-transparent px-2 py-1 text-zinc-200 outline-none" :title="matcher?.error" />
-        <button class="rounded px-1 font-mono text-[11px]" :class="regex ? 'bg-sky-600/30 text-sky-200' : 'text-zinc-500 hover:text-zinc-200'" :title="tr('Expressão regular')" @click="regex = !regex">.*</button>
+        <button class="rounded px-1 font-mono text-[0.6875rem]" :class="regex ? 'bg-sky-600/30 text-sky-200' : 'text-zinc-500 hover:text-zinc-200'" :title="tr('Expressão regular')" @click="regex = !regex">.*</button>
       </div>
       <select v-if="multi" v-model="source" class="max-w-64 rounded bg-zinc-900 px-1.5 py-1 text-zinc-200 outline-none" :title="tr('Fonte')">
         <option value="">{{ tr('Todas as fontes ({n})', { n: targets.length }) }}</option>
@@ -235,7 +236,7 @@ const savedErr = ref(false)
       ><Icon name="download" :size="13" />{{ saving ? 'Baixando…' : 'Baixar' }}</button>
       <span v-if="error" class="truncate text-rose-400" :title="error">{{ error }}</span>
     </div>
-    <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto font-mono text-[12px] leading-[18px]" @scroll.passive="onScroll">
+    <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto font-mono text-[0.75rem] leading-[1.125rem]" @scroll.passive="onScroll">
       <div class="relative" :style="{ height: `${virtualizer.getTotalSize()}px` }">
         <div
           v-for="v in virtualizer.getVirtualItems()" :key="v.index" :ref="measure" :data-index="v.index"

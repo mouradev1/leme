@@ -130,25 +130,25 @@ function pick(r: Row | undefined, logs = false) {
       </div>
       <div ref="list" class="min-h-0 flex-1 overflow-auto py-1">
         <template v-for="g in grouped" :key="g.group">
-          <div class="px-3 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">{{ g.group }}</div>
+          <div class="px-3 pt-2 pb-1 text-xs font-semibold text-zinc-500">{{ g.group }}</div>
           <button
             v-for="{ row, index } in g.items" :key="row.id" :data-i="index"
-            class="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px]"
+            class="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem]"
             :class="index === sel ? 'bg-sky-500/15 text-zinc-50' : 'text-zinc-300 hover:bg-zinc-800/70'"
             @mousemove="sel = index" @click="pick(row, $event.metaKey || $event.ctrlKey)"
           >
             <Icon :name="row.icon" :size="14" class="shrink-0 text-zinc-500" />
             <span class="min-w-0 truncate">{{ row.label }}</span>
             <span v-if="row.sub" class="min-w-0 truncate text-xs text-zinc-500">{{ row.sub }}</span>
-            <span v-if="row.keys" class="ml-auto shrink-0 font-mono text-[11px] text-zinc-500">{{ row.keys }}</span>
-            <span v-else-if="row.logs && index === sel" class="ml-auto shrink-0 text-[11px] text-zinc-500">{{ tr('⌘↵ logs') }}</span>
+            <span v-if="row.keys" class="ml-auto shrink-0 font-mono text-[0.6875rem] text-zinc-500">{{ row.keys }}</span>
+            <span v-else-if="row.logs && index === sel" class="ml-auto shrink-0 text-[0.6875rem] text-zinc-500">{{ tr('⌘↵ logs') }}</span>
           </button>
         </template>
         <p v-if="!rows.length && !searching" class="px-3 py-6 text-center text-xs text-zinc-500">
           {{ q.trim().length < 2 ? tr('Digite para buscar.') : tr('Nada encontrado.') }}
         </p>
       </div>
-      <div class="flex gap-4 border-t border-zinc-800 px-3 py-1.5 text-[11px] text-zinc-500">
+      <div class="flex gap-4 border-t border-zinc-800 px-3 py-1.5 text-[0.6875rem] text-zinc-500">
         <span>{{ tr('↑↓ navegar') }}</span><span>{{ tr('↵ abrir') }}</span><span>{{ tr('⌘↵ logs') }}</span><span>{{ tr('esc fechar') }}</span>
       </div>
     </div>

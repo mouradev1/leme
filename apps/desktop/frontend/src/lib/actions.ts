@@ -11,6 +11,8 @@ export const actionLabel: Record<RowAction, string> = {
   portforward: 'Port-forward…',
   scale: 'Escalar…',
   restart: 'Reiniciar (rollout)',
+  restartpod: 'Reiniciar pod',
+  kubectl: 'Copiar comando kubectl…',
   cordon: 'Cordon',
   uncordon: 'Uncordon',
   drain: 'Drain…',
@@ -22,7 +24,7 @@ export const dangerous = new Set<RowAction>(['delete', 'drain'])
 /** Header icon (see icons.ts) for each quick action in the details panel. */
 export const actionIcon: Partial<Record<RowAction, string>> = {
   logs: 'logs', shell: 'terminal', nodeshell: 'terminal', portforward: 'forward',
-  scale: 'scale', restart: 'refresh', cordon: 'ban', uncordon: 'play', drain: 'drain',
+  scale: 'scale', restart: 'refresh', restartpod: 'refresh', kubectl: 'code', cordon: 'ban', uncordon: 'play', drain: 'drain',
 }
 
 export const isKind = (k: resources.Ref, group: string, resource: string) =>
@@ -46,7 +48,7 @@ function hasPods(k: resources.Kind, row: Row): boolean {
 /** Kind-specific quick actions (the generic ones are always appended). */
 export function actionsFor(k: resources.Kind, row: Row): RowAction[] {
   const specific: RowAction[] = []
-  if (isKind(k, '', 'pods')) specific.push('logs', 'shell', 'portforward')
+  if (isKind(k, '', 'pods')) specific.push('logs', 'shell', 'restartpod', 'portforward')
   if (isKind(k, '', 'services')) specific.push('portforward')
   if (isKind(k, 'apps', 'deployments') || isKind(k, 'apps', 'statefulsets')) specific.push(...(hasPods(k, row) ? ['logs' as const] : []), 'scale', 'restart')
   if (isKind(k, 'apps', 'daemonsets')) specific.push(...(hasPods(k, row) ? ['logs' as const] : []), 'restart')
@@ -55,7 +57,7 @@ export function actionsFor(k: resources.Kind, row: Row): RowAction[] {
     const cordoned = row.cells.some((c) => String(c).includes('SchedulingDisabled'))
     specific.push('nodeshell', cordoned ? 'uncordon' : 'cordon', 'drain')
   }
-  const generic: RowAction[] = ['edit', 'copy']
+  const generic: RowAction[] = ['edit', 'copy', 'kubectl']
   if (k.verbs.includes('delete') && !isKind(k, '', 'nodes')) generic.push('delete')
   return [...specific, ...generic]
 }

@@ -35,13 +35,13 @@ function copy(f: portforward.Forward) {
 <template>
   <div class="flex h-full min-w-0 flex-col">
     <div class="flex items-center gap-2 border-b border-zinc-800/80 px-4 py-2.5">
-      <h1 class="text-[15px] font-semibold text-zinc-100">{{ tr('Port Forwards') }}</h1>
-      <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400">{{ forwards.length }}</span>
+      <h1 class="text-[0.9375rem] font-semibold text-zinc-100">{{ tr('Port Forwards') }}</h1>
+      <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[0.6875rem] text-zinc-400">{{ forwards.length }}</span>
       <span class="ml-auto text-xs text-zinc-500">{{ tr('Inicie pelo painel de um pod (porta do container) ou de um service. Todos param ao fechar o Leme.') }}</span>
     </div>
     <div class="min-h-0 flex-1 overflow-auto">
-      <table class="w-full text-[13px]">
-        <thead class="sticky top-0 bg-zinc-925 text-left text-[11px] font-medium text-zinc-400">
+      <table class="w-full text-[0.8125rem]">
+        <thead class="sticky top-0 bg-zinc-925 text-left text-[0.6875rem] font-medium text-zinc-400">
           <tr class="border-b border-zinc-800">
             <th class="px-4 py-2.5">{{ tr('Endereço local') }}</th><th class="px-3">{{ tr('Destino') }}</th><th class="px-3">{{ tr('Pod') }}</th>
             <th class="px-3">{{ tr('Cluster') }}</th><th class="px-3">{{ tr('Estado') }}</th><th class="px-3">{{ tr('Há') }}</th><th class="px-3" />

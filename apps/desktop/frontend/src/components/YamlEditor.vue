@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { tr } from '@/lib/i18n'
 import { isProd, isReadOnly } from '@/lib/guard'
+import { px, zoom } from '@/lib/zoom'
 /**
  * YAML editor with server-side validation and diff.
  *
@@ -12,7 +13,7 @@ import { isProd, isReadOnly } from '@/lib/guard'
  *           buffer is an optimistic lock: a stale buffer fails, never silently
  *           overwrites. Warns when a deploy tool also manages the object.
  */
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api'
 import { Apply, GetYAML } from '../../wailsjs/go/api/ResourceAPI'
 import type { resources } from '../../wailsjs/go/models'
@@ -27,8 +28,9 @@ const props = defineProps<{
   namespace?: string
   name?: string
   initialYaml?: string
+  kindName?: string // e.g. "Pod", shown in the toolbar
 }>()
-const emit = defineEmits<{ close: []; applied: [yaml: string] }>()
+const emit = defineEmits<{ close: []; applied: [yaml: string]; dirty: [dirty: boolean] }>()
 
 const host = ref<HTMLElement | null>(null)
 const mode = ref<'edit' | 'diff'>('edit')
@@ -36,6 +38,12 @@ const busy = ref(false)
 const showKeys = ref(false)
 const dirty = ref(false) // buffer differs from what was last loaded/applied
 const confirmClose = ref(false)
+watch(dirty, (d) => emit('dirty', d))
+watch(zoom, () => {
+  common.fontSize = px(13)
+  editor.value?.updateOptions({ fontSize: px(13) })
+  diff.value?.updateOptions({ fontSize: px(13) })
+}) // the dock asks before closing a tab with unapplied changes
 
 function requestClose() {
   if (dirty.value) confirmClose.value = true
@@ -68,7 +76,7 @@ const KEYS: [string, string][] = [
 const common: Monaco.editor.IEditorOptions = {
   automaticLayout: true, // ResizeObserver-based; the drawer is resizable
   minimap: { enabled: false },
-  fontSize: 13,
+  fontSize: px(13),
   scrollBeyondLastLine: false,
   renderWhitespace: 'boundary',
   folding: true,
@@ -147,19 +155,23 @@ async function showDiff() {
 
 // Production: the first Apply arms, a second one within 4s applies.
 const armed = ref(false)
+const armedClose = ref(false) // the armed click was "Apply and close"
 let armTimer = 0
-async function apply() {
+async function apply(closeAfter = false) {
   if (isReadOnly(props.cluster)) {
     message.value = { kind: 'err', text: tr('Cluster em modo somente leitura: use Diff para validar sem aplicar.') }
     return
   }
   if (isProd(props.cluster) && !armed.value) {
     armed.value = true
+    armedClose.value = closeAfter
     clearTimeout(armTimer)
     armTimer = window.setTimeout(() => (armed.value = false), 4000)
     return
   }
+  closeAfter = closeAfter || armedClose.value
   armed.value = false
+  armedClose.value = false
   busy.value = true
   message.value = null
   try {
@@ -168,9 +180,10 @@ async function apply() {
     model.setValue(result) // fresh resourceVersion for the next save
     if (mode.value === 'diff') showEditor()
     message.value = warnings?.length
-      ? { kind: 'warn', text: `Aplicado.\n${warnings.join('\n')}` }
-      : { kind: 'ok', text: 'Aplicado.' }
+      ? { kind: 'warn', text: tr('Aplicado.') + '\n' + warnings.join('\n') }
+      : { kind: 'ok', text: tr('Aplicado.') }
     emit('applied', result)
+    if (closeAfter && !warnings?.length) emit('close') // warnings stay visible until read
   } catch (e) {
     message.value = { kind: 'err', text: errMsg(e) }
   } finally {
@@ -197,45 +210,48 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-full flex-col bg-zinc-950">
-    <!-- Row 1: identity + the two actions that must always be reachable -->
-    <div class="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-800/70 pr-2 pl-4">
-      <div class="min-w-0 flex-1 truncate text-[13px]" :title="name ?? 'Novo recurso'">
-        <span class="text-zinc-100">{{ name ?? 'Novo recurso' }}</span>
-        <span v-if="namespace" class="ml-2 text-xs text-zinc-500">{{ namespace }}</span>
-      </div>
-      <span v-if="dirty" class="flex shrink-0 items-center gap-1.5 text-[11px] text-amber-300">
-        <span class="h-1.5 w-1.5 rounded-full bg-amber-400" /> {{ tr('não salvo') }}
-      </span>
-      <span v-if="isReadOnly(cluster)" class="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-400">{{ tr('somente leitura') }}</span>
-      <button
-        v-else class="shrink-0 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap text-white disabled:opacity-50"
-        :class="armed ? 'bg-rose-600 hover:bg-rose-500' : isProd(cluster) ? 'bg-rose-700/80 hover:bg-rose-600' : 'bg-sky-600 hover:bg-sky-500'"
-        :disabled="busy" :title="isProd(cluster) ? tr('Cluster de produção: clique duas vezes para aplicar (⌘S)') : tr('Aplicar no cluster (⌘S)')" @click="apply"
-      >{{ armed ? tr('Confirmar em produção') : isProd(cluster) ? tr('Aplicar em produção') : tr('Aplicar') }}</button>
-      <button class="tool shrink-0" :title="tr('Fechar editor')" @click="requestClose"><Icon name="close" :size="15" /></button>
-    </div>
+    <!-- One toolbar: what is being edited, editor tools, then the actions -->
+    <div class="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-zinc-800 px-3 text-xs whitespace-nowrap">
+      <span v-if="kindName" class="chip"><span class="text-zinc-500">{{ tr('Tipo') }}</span>{{ kindName }}</span>
+      <span class="chip max-w-80" :title="name ?? tr('Novo recurso')"><span class="text-zinc-500">{{ tr('Nome') }}</span><span class="truncate">{{ name ?? tr('Novo recurso') }}</span></span>
+      <span v-if="namespace" class="chip"><span class="text-zinc-500">Namespace</span>{{ namespace }}</span>
 
-    <!-- Row 2: tools (icons with tooltips; never wraps) -->
-    <div class="flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-zinc-800 px-2 text-xs whitespace-nowrap">
+      <span class="mx-1 h-4 w-px shrink-0 bg-zinc-800" />
       <button class="tool" :title="tr('Buscar (⌘F)')" @click="run('actions.find')"><Icon name="search" :size="15" /></button>
       <button class="tool" :title="tr('Buscar e substituir (⌥⌘F)')" @click="run('editor.action.startFindReplaceAction')"><Icon name="replace" :size="15" /></button>
       <button class="tool" :title="tr('Editar todas as ocorrências da seleção de uma vez (⇧⌘L)')" @click="run('editor.action.selectHighlights')"><Icon name="cursors" :size="15" /></button>
       <div class="relative">
         <button class="tool" :class="showKeys && 'bg-zinc-800 text-zinc-100'" :title="tr('Atalhos do editor')" @click="showKeys = !showKeys"><Icon name="help" :size="15" /></button>
-        <div v-if="showKeys" class="fixed z-50 mt-1 w-72 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-[11px] text-zinc-300 shadow-2xl shadow-black/60" @mouseleave="showKeys = false">
+        <div v-if="showKeys" class="fixed z-50 mt-1 w-72 rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-[0.6875rem] text-zinc-300 shadow-2xl shadow-black/60" @mouseleave="showKeys = false">
           <div v-for="[k, d] in KEYS" :key="k" class="flex justify-between gap-3 py-0.5">
             <span class="text-zinc-400">{{ d }}</span><kbd class="font-mono text-zinc-200">{{ k }}</kbd>
           </div>
         </div>
       </div>
       <button class="tool" :title="tr('Recarregar do cluster (descarta alterações)')" :disabled="busy" @click="reload"><Icon name="refresh" :size="15" /></button>
-
-      <span class="mx-1.5 h-4 w-px shrink-0 bg-zinc-800" />
-      <div class="flex shrink-0 rounded-md border border-zinc-800 p-0.5">
+      <div class="ml-1 flex shrink-0 rounded-md border border-zinc-800 p-0.5">
         <button class="seg" :class="mode === 'edit' && 'seg-on'" :disabled="busy" @click="mode !== 'edit' && showEditor()">{{ tr('Editar') }}</button>
         <button class="seg" :class="mode === 'diff' && 'seg-on'" :disabled="busy" :title="tr('Comparar com o que o servidor gravaria (dry-run)')" @click="mode !== 'diff' && showDiff()">{{ tr('Diff') }}</button>
       </div>
 
+      <span class="ml-auto" />
+      <span v-if="dirty" class="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-amber-300">
+        <span class="h-1.5 w-1.5 rounded-full bg-amber-400" /> {{ tr('não salvo') }}
+      </span>
+      <button class="shrink-0 rounded-md px-2.5 py-1 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100" @click="requestClose">{{ tr('Cancelar') }}</button>
+      <span v-if="isReadOnly(cluster)" class="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-zinc-400">{{ tr('somente leitura') }}</span>
+      <template v-else>
+        <button
+          class="shrink-0 rounded-md border px-2.5 py-1 font-medium disabled:opacity-50"
+          :class="armed && !armedClose ? 'border-rose-600 bg-rose-600 text-white' : isProd(cluster) ? 'border-rose-700/70 text-rose-200 hover:bg-rose-950' : 'border-zinc-700 text-zinc-100 hover:bg-zinc-800'"
+          :disabled="busy" :title="isProd(cluster) ? tr('Cluster de produção: clique duas vezes para aplicar (⌘S)') : tr('Aplicar no cluster (⌘S)')" @click="apply()"
+        >{{ armed && !armedClose ? tr('Confirmar em produção') : tr('Aplicar') }}</button>
+        <button
+          class="shrink-0 rounded-md px-3 py-1 font-medium text-white disabled:opacity-50"
+          :class="armed && armedClose ? 'bg-rose-600 hover:bg-rose-500' : isProd(cluster) ? 'bg-rose-700/80 hover:bg-rose-600' : 'bg-sky-600 hover:bg-sky-500'"
+          :disabled="busy" :title="tr('Aplica e fecha a aba')" @click="apply(true)"
+        >{{ armed && armedClose ? tr('Confirmar em produção') : tr('Aplicar e fechar') }}</button>
+      </template>
     </div>
 
     <!-- Unsaved-changes guard -->
@@ -255,6 +271,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @reference "../style.css";
+.chip { @apply flex shrink-0 items-center gap-1.5 rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-200; }
 .tool { @apply grid h-7 w-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40; }
 .seg { @apply rounded px-2.5 py-0.5 text-zinc-400 hover:text-zinc-100 disabled:opacity-40; }
 .seg-on { @apply bg-zinc-800 text-zinc-100; }

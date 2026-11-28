@@ -48,8 +48,20 @@ watch(() => visible.value.length, (n, old) => {
   if (n === 0) { collapsed.value = true; maximized.value = false }
 })
 
+// Focusing a tab (e.g. reopening an object's editor) reveals the dock too, and
+// an editor gets room to work with (without changing the saved height).
+const editMin = ref(0)
+watch(active, (id) => {
+  if (!id) return
+  collapsed.value = false
+  const t = visible.value.find((x) => x.id === id)
+  editMin.value = t?.type === 'edit' ? Math.round(window.innerHeight * 0.45) : 0
+})
+const shownHeight = computed(() => Math.max(height.value, editMin.value))
+
 let startY = 0, startH = 0
 function onDrag(e: MouseEvent) {
+  editMin.value = 0 // dragging means the user picks the size
   height.value = Math.min(Math.max(startH + (startY - e.clientY), 140), window.innerHeight - 160)
 }
 function stopDrag() {
@@ -61,7 +73,7 @@ function stopDrag() {
 function startDrag(e: MouseEvent) {
   if (collapsed.value || maximized.value) return
   startY = e.clientY
-  startH = height.value
+  startH = shownHeight.value
   document.body.style.cursor = 'row-resize'
   window.addEventListener('mousemove', onDrag)
   window.addEventListener('mouseup', stopDrag)
@@ -86,7 +98,7 @@ function toggleMax() {
   <section
     class="flex shrink-0 flex-col border-t border-zinc-800 bg-zinc-925"
     :class="maximized && 'min-h-0 flex-1'"
-    :style="maximized ? {} : { height: collapsed ? '36px' : `${height}px` }"
+    :style="maximized ? {} : { height: collapsed ? '36px' : `${shownHeight}px` }"
   >
     <!-- resize handle -->
     <div v-if="!collapsed && !maximized" class="-mt-1 h-1.5 shrink-0 cursor-row-resize hover:bg-sky-500/40" @mousedown.prevent="startDrag" />
@@ -104,7 +116,7 @@ function toggleMax() {
         @click="active = t.id; collapsed = false" @contextmenu.prevent="emit('menu', $event, t.id)"
         @dragstart="onDragStart($event, t.id)" @dragend="dragging = null"
       >
-        <Icon :name="t.type === 'logs' ? 'logs' : 'terminal'" :size="13" :class="t.type === 'logs' ? 'text-amber-400' : 'text-emerald-400'" />
+        <Icon :name="t.type === 'logs' ? 'logs' : t.type === 'edit' ? 'pencil' : 'terminal'" :size="13" :class="t.type === 'logs' ? 'text-amber-400' : t.type === 'edit' ? 'text-sky-400' : 'text-emerald-400'" />
         <span class="truncate">{{ t.title }}</span>
         <span class="ml-0.5 rounded p-0.5 text-zinc-500 opacity-60 group-hover:opacity-100 hover:bg-zinc-700 hover:text-zinc-100" @click.stop="emit('close', t.id)">
           <Icon name="close" :size="11" />
@@ -116,7 +128,7 @@ function toggleMax() {
       <span v-if="canTakeBack" class="ml-1 text-sky-300">{{ tr('Solte aqui para voltar ao dock') }}</span>
       <span v-else-if="!visible.length" class="ml-1 text-zinc-600">{{ tr('Terminal') }}</span>
       <span
-        v-if="elsewhere.length" class="ml-2 rounded-full border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-500"
+        v-if="elsewhere.length" class="ml-2 rounded-full border border-zinc-800 px-2 py-0.5 text-[0.6875rem] text-zinc-500"
         :title="tr('Abas abertas em: {a}. Elas continuam conectadas aos seus clusters e voltam quando você trocar para eles.', { a: elsewhereClusters })"
       >{{ tr('{n} em outros clusters', { n: elsewhere.length }) }}</span>
 

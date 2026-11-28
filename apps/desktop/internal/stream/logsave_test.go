@@ -52,3 +52,11 @@ func TestCreatePrivateIsOwnerOnly(t *testing.T) {
 		t.Fatalf("mode=%v size=%d, want 0600 and truncated", st.Mode().Perm(), st.Size())
 	}
 }
+
+func TestTailLines(t *testing.T) {
+	kube := fake.NewSimpleClientset() // the fake returns "fake logs"
+	got, err := TailLines(context.Background(), kube, "ns", "p", "c", 20)
+	if err != nil || len(got) != 1 || got[0] != "fake logs" {
+		t.Fatalf("%q %v", got, err)
+	}
+}

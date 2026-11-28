@@ -70,6 +70,10 @@ export function SetData(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['api']['ResourceAPI']['SetData'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
+export function TailLogs(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['ResourceAPI']['TailLogs'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function WorkloadPods(arg1, arg2, arg3, arg4) {
   return window['go']['api']['ResourceAPI']['WorkloadPods'](arg1, arg2, arg3, arg4);
 }

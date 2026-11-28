@@ -45,15 +45,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     />
     <button v-if="query" class="px-1 text-zinc-500 hover:text-zinc-200" :title="tr('Limpar (Esc)')" @click="query = ''"><Icon name="close" :size="12" /></button>
     <button
-      class="rounded px-1.5 py-0.5 font-mono text-[11px]"
+      class="rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
       :class="caseSensitive ? 'bg-sky-600/30 text-sky-300' : 'text-zinc-500 hover:text-zinc-200'"
       :title="tr('Diferenciar maiúsculas/minúsculas')" @click="caseSensitive = !caseSensitive"
     >{{ tr('Aa') }}</button>
     <button
-      class="rounded px-1.5 py-0.5 font-mono text-[11px]"
+      class="rounded px-1.5 py-0.5 font-mono text-[0.6875rem]"
       :class="regex ? 'bg-sky-600/30 text-sky-300' : 'text-zinc-500 hover:text-zinc-200'"
       :title="tr('Expressão regular')" @click="regex = !regex"
     >.*</button>
-    <kbd class="hidden rounded border border-zinc-700 px-1 font-sans text-[10px] text-zinc-500 lg:block">⌘F</kbd>
+    <kbd class="hidden rounded border border-zinc-700 px-1 font-sans text-[0.625rem] text-zinc-500 lg:block">⌘F</kbd>
   </div>
 </template>
