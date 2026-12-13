@@ -57,3 +57,11 @@ export function SaveKubeconfig(arg1, arg2) {
 export function SetClusterPrefs(arg1, arg2) {
   return window['go']['api']['ClusterAPI']['SetClusterPrefs'](arg1, arg2);
 }
+
+export function StopCrashes(arg1) {
+  return window['go']['api']['ClusterAPI']['StopCrashes'](arg1);
+}
+
+export function WatchCrashes(arg1) {
+  return window['go']['api']['ClusterAPI']['WatchCrashes'](arg1);
+}

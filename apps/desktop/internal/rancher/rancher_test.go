@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -46,6 +47,17 @@ func (f *fakeRancher) handler(t *testing.T) http.Handler {
 			return
 		}
 		_, _ = w.Write([]byte(`{"data":[{"id":"c-b:p-1","name":"Pagamentos"},{"id":"c-b:p-2","name":"Default"}]}`))
+	})
+	mux.HandleFunc("POST /v3/clusters/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if !auth(r) {
+			w.WriteHeader(401)
+			return
+		}
+		if r.URL.Query().Get("action") != "generateKubeconfig" {
+			w.WriteHeader(400)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"config": "apiVersion: v1\nkind: Config\n# cluster " + r.PathValue("id") + "\n"})
 	})
 	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("pong")) })
 	mux.HandleFunc("GET /v3/clusters", func(w http.ResponseWriter, r *http.Request) {
@@ -294,5 +306,31 @@ func TestProjectNames(t *testing.T) {
 	}
 	if got, _ := m.ProjectNames(ctx, "minikube"); len(got) != 0 {
 		t.Fatal("non-Rancher context must have no projects")
+	}
+}
+
+func TestKubeconfigExport(t *testing.T) {
+	m, f, _, store, base := setup(t)
+	ctx := context.Background()
+	st, _ := m.Add(ctx, base, "prod")
+	if _, err := m.Kubeconfig(ctx, "prod/web"); err == nil {
+		t.Fatal("export without login accepted")
+	}
+	if _, err := m.LoginWithKey(ctx, st.URL, f.token); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := m.Kubeconfig(ctx, "prod/web")
+	if err != nil || !strings.Contains(cfg, "# cluster c-b") {
+		t.Fatalf("%q %v", cfg, err)
+	}
+	if strings.Contains(cfg, f.token) {
+		t.Fatal("Leme's own token must not be in the exported kubeconfig")
+	}
+	if _, err := m.Kubeconfig(ctx, "minikube"); err == nil {
+		t.Fatal("non-Rancher context accepted")
+	}
+	_ = store.Set(st.URL, "token-old:expired")
+	if _, err := m.Kubeconfig(ctx, "prod/web"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("expired token: %v", err)
 	}
 }

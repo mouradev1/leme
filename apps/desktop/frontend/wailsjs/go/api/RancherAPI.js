@@ -14,6 +14,10 @@ export function Info(arg1) {
   return window['go']['api']['RancherAPI']['Info'](arg1);
 }
 
+export function Kubeconfig(arg1) {
+  return window['go']['api']['RancherAPI']['Kubeconfig'](arg1);
+}
+
 export function List() {
   return window['go']['api']['RancherAPI']['List']();
 }

@@ -17,6 +17,8 @@ import { useDismiss } from '@/lib/dom'
 import { themePref, type ThemePref } from '@/lib/theme'
 import Icon from './Icon.vue'
 import { forwards } from '@/lib/forward'
+import { usePanelWidth } from '@/lib/resize'
+import { px } from '@/lib/zoom'
 
 const view = defineModel<View | null>('view', { required: true })
 defineProps<{ updateAvailable?: boolean }>()
@@ -224,10 +226,19 @@ const THEMES: { value: ThemePref; icon: string; label: string }[] = [
   { value: 'dark', icon: 'moon', label: 'Escuro' },
   { value: 'light', icon: 'sun', label: 'Claro' },
 ]
+
+// Drag the right edge to resize; double-click it to restore the default width.
+const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, zoomed: true, max: 520 })
 </script>
 
 <template>
-  <aside class="flex w-64 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-925 text-[0.8125rem] select-none">
+  <aside class="relative flex shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-925 text-[0.8125rem] select-none" :style="{ width: `${px(panel.width.value)}px` }">
+    <div
+      class="absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-sky-500/40"
+      :class="panel.dragging.value && 'bg-sky-500/60'"
+      :title="tr('Arraste para redimensionar (duplo clique: tamanho padrão)')"
+      @mousedown="panel.start" @dblclick="panel.reset"
+    />
     <!-- Clusters -->
     <div class="flex items-center px-3 pt-3 pb-1.5">
       <button class="flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-300" @click="clusterOpen = !clusterOpen">

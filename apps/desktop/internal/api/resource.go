@@ -272,3 +272,55 @@ func (a *ResourceAPI) TailLogs(cluster, namespace, pod, container string, lines 
 	defer cancel()
 	return stream.TailLines(ctx, s.Kube, namespace, pod, container, int64(min(max(lines, 1), 200)))
 }
+
+// TriggerCronJob runs a CronJob now (a Job from its template) and returns the
+// new Job's name.
+func (a *ResourceAPI) TriggerCronJob(cluster, namespace, name string) (string, error) {
+	if err := a.d.writable(cluster); err != nil {
+		return "", err
+	}
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return ops.TriggerCronJob(ctx, s, namespace, name)
+}
+
+// SuspendCronJob pauses (true) or resumes (false) a CronJob's schedule.
+func (a *ResourceAPI) SuspendCronJob(cluster, namespace, name string, suspend bool) error {
+	if err := a.d.writable(cluster); err != nil {
+		return err
+	}
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return ops.SuspendCronJob(ctx, s, namespace, name, suspend)
+}
+
+// RevisionTemplate returns a Deployment revision's pod template as YAML.
+func (a *ResourceAPI) RevisionTemplate(cluster, namespace, name string, revision int64) (string, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return ops.RevisionTemplate(ctx, s, namespace, name, revision)
+}
+
+// CanI answers "can I <verb> <resource>" for each check (true when unknown),
+// so the UI can hide actions the user's RBAC does not allow.
+func (a *ResourceAPI) CanI(cluster string, checks []resources.AccessCheck) ([]bool, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return resources.CanI(ctx, s.Kube, checks), nil
+}

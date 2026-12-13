@@ -13,6 +13,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"sigs.k8s.io/yaml"
 
 	"leme/internal/cluster"
 )
@@ -179,4 +180,32 @@ func RolloutUndo(ctx context.Context, s *cluster.Session, ns, name string, revis
 		return 0, err
 	}
 	return revisionOf(target), nil
+}
+
+// RevisionTemplate returns the pod template of one revision of a Deployment
+// as YAML (what `kubectl rollout history --revision=N` shows), for comparing
+// revisions. The pod-template-hash label is left out: it differs in every
+// revision and says nothing about the change.
+func RevisionTemplate(ctx context.Context, s *cluster.Session, ns, name string, revision int64) (string, error) {
+	d, err := s.Kube.AppsV1().Deployments(ns).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return "", err
+	}
+	rss, err := ownedReplicaSets(ctx, s.Kube, d)
+	if err != nil {
+		return "", err
+	}
+	for i := range rss {
+		if revisionOf(&rss[i]) != revision {
+			continue
+		}
+		tpl := rss[i].Spec.Template.DeepCopy()
+		delete(tpl.Labels, appsv1.DefaultDeploymentUniqueLabelKey)
+		if len(tpl.Labels) == 0 {
+			tpl.Labels = nil
+		}
+		b, err := yaml.Marshal(tpl)
+		return string(b), err
+	}
+	return "", fmt.Errorf(i18n.T("a revisão %d de %s não existe mais (o histórico guarda poucas versões)", "revision %d of %s no longer exists (history keeps only a few versions)"), revision, name)
 }

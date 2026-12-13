@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
-import { allowedIn } from '@/lib/guard'
 import { isPinned, togglePin } from '@/lib/recents'
 import RolloutSection from './RolloutSection.vue'
 import PodLogTail from './PodLogTail.vue'
@@ -13,8 +13,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
-import type { Column, NavigateTarget, Row, RowAction } from '@/lib/types'
-import { actionIcon, actionLabel, actionsFor, dangerous, isKind } from '@/lib/actions'
+import type { Column, NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
+import { actionIcon, actionLabel, dangerous, isKind } from '@/lib/actions'
 import { age, bytes, cell, cpu } from '@/lib/format'
 import { STATUS_COLUMNS, statusTone, toneClass } from '@/lib/status'
 import type { Usage } from '@/composables/useMetrics'
@@ -42,7 +42,7 @@ const emit = defineEmits<{
   open: [] // show this object's kind in the main list
   action: [RowAction, Row]
   navigate: [NavigateTarget]
-  container: [action: 'logs' | 'previous' | 'shell', container: string, row: Row]
+  container: [action: ContainerAction, container: string, row: Row]
 }>()
 
 const now = ref(Date.now())
@@ -106,7 +106,7 @@ const events = computed(() => {
 const HEADER_ACTIONS = ['copy', 'edit', 'delete', 'logs', 'shell']
 // Everything else (node shell, cordon, drain, scale, restart) also lives in the
 // header as icons, after Logs/Shell.
-const acts = computed(() => allowedIn(props.cluster, actionsFor(props.kind, props.row)))
+const acts = computed(() => rowActions(props.cluster, props.kind, props.row))
 const quick = computed(() => acts.value.filter((a) => !HEADER_ACTIONS.includes(a)))
 const hasAction = (a: RowAction) => acts.value.includes(a)
 
@@ -134,7 +134,7 @@ function openShell() {
   else if (!containers.value.length) emit('action', 'shell', props.row)
   else menuOpen.value = 'shell'
 }
-function pick(action: 'logs' | 'previous' | 'shell', container: string) {
+function pick(action: ContainerAction, container: string) {
   menuOpen.value = null
   emit('container', action, container, props.row)
 }

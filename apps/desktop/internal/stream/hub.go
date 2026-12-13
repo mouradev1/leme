@@ -65,6 +65,13 @@ func (h *Hub) StopAll() {
 	h.mu.Unlock()
 }
 
+// Has tells whether a subscription with this ID is running.
+func (h *Hub) Has(id string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.subs[id] != nil
+}
+
 func (h *Hub) Count() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()

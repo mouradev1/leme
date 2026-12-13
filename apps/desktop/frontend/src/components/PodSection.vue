@@ -4,7 +4,7 @@ import { tr } from '@/lib/i18n'
 import { computed, ref, toRef } from 'vue'
 import type { pods } from '../../wailsjs/go/models'
 import { usePodMetrics } from '@/composables/usePodMetrics'
-import type { NavigateTarget } from '@/lib/types'
+import type { NavigateTarget, ContainerAction } from '@/lib/types'
 import { bytes, cpu } from '@/lib/format'
 import MetricsChart, { type RefLine } from './MetricsChart.vue'
 import Icon from './Icon.vue'
@@ -13,7 +13,7 @@ import { openForward } from '@/lib/forward'
 const props = defineProps<{ cluster: string; namespace: string; name: string; details: pods.Details }>()
 const emit = defineEmits<{
   navigate: [NavigateTarget]
-  container: [action: 'logs' | 'previous' | 'shell', container: string]
+  container: [action: ContainerAction, container: string]
 }>()
 
 const { samples, error: metricsError, intervalMs } = usePodMetrics(toRef(props, 'cluster'), toRef(props, 'namespace'), toRef(props, 'name'))
@@ -166,6 +166,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
             <button class="mini" @click="emit('container', 'logs', c.name)">{{ tr('Logs') }}</button>
             <button v-if="c.restartCount" class="mini" @click="emit('container', 'previous', c.name)">{{ tr('Logs anteriores') }}</button>
             <button v-if="c.state === 'running'" class="mini" @click="emit('container', 'shell', c.name)">{{ tr('Shell') }}</button>
+            <button v-if="c.state === 'running'" class="mini" :title="tr('Copiar arquivos…')" @click="emit('container', 'files', c.name)">{{ tr('Arquivos') }}</button>
           </span>
         </header>
 

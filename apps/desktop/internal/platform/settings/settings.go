@@ -37,6 +37,9 @@ type ClusterPrefs struct {
 	// hue (0-359) of the cluster's icon; empty = automatic.
 	Alias string `json:"alias,omitempty"`
 	Color string `json:"color,omitempty"`
+	// NotifyCrash: a desktop notification when a pod starts crashing
+	// (CrashLoopBackOff, OOMKilled) while the cluster is connected.
+	NotifyCrash bool `json:"notifyCrash,omitempty"`
 }
 
 // RancherServer is a Rancher the user added. Clusters is the last list seen,

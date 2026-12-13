@@ -58,6 +58,10 @@ export interface MetricsSnapshot {
 export type RowAction =
   | 'details' | 'edit' | 'copy' | 'delete' | 'logs' | 'shell' | 'nodeshell' | 'portforward'
   | 'scale' | 'restart' | 'cordon' | 'uncordon' | 'drain' | 'restartpod' | 'kubectl'
+  | 'runnow' | 'suspend' | 'resume' | 'files'
+
+/** Per-container actions from the pod panel. */
+export type ContainerAction = 'logs' | 'previous' | 'shell' | 'files'
 
 /** Jump to another resource list, e.g. clicking "Controlled By" or "Node". */
 export interface NavigateTarget {

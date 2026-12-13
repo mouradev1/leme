@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { tr } from '@/lib/i18n'
-import { clusterBg, clusterInitials, clusterLabel, isProd, isReadOnly, loadPrefs, setPrefs } from '@/lib/guard'
+import { clusterBg, clusterInitials, clusterLabel, clusterPrefs, isProd, isReadOnly, loadPrefs, setPrefs } from '@/lib/guard'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue'
 import { confirmKey, toastKey } from '@/lib/confirm'
 import { storeToRefs } from 'pinia'
-import { Cordon, Delete, Drain, PodContainers, Restart, Scale, WorkloadPods } from '../wailsjs/go/api/ResourceAPI'
+import { Cordon, Delete, Drain, PodContainers, Restart, Scale, SuspendCronJob, TriggerCronJob, WorkloadPods } from '../wailsjs/go/api/ResourceAPI'
 import { Unsubscribe } from '../wailsjs/go/api/StreamAPI'
 import type { resources } from '../wailsjs/go/models'
 import Sidebar from '@/components/Sidebar.vue'
@@ -30,6 +30,7 @@ import { dropHosts, hostOf } from '@/lib/hosts'
 import { icons } from '@/lib/icons'
 import { forwardRequest, forwards, forwardURL, openForward, trackForwards } from '@/lib/forward'
 import { CheckUpdate } from '../wailsjs/go/api/AppAPI'
+import { StopCrashes, WatchCrashes } from '../wailsjs/go/api/ClusterAPI'
 import { ClipboardSetText } from '../wailsjs/runtime/runtime'
 import type { update } from '../wailsjs/go/models'
 import Icon from '@/components/Icon.vue'
@@ -38,14 +39,18 @@ import ShortcutsHelp from '@/components/ShortcutsHelp.vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import ClusterLabelDialog from '@/components/ClusterLabelDialog.vue'
 import KubectlDialog from '@/components/KubectlDialog.vue'
+import PodFilesDialog from '@/components/PodFilesDialog.vue'
 import { objects } from '@/lib/recents'
 import { donate } from '@/lib/donate'
 import { zoomIn, zoomOut, zoomReset } from '@/lib/zoom'
 import { useClusters } from '@/stores/clusters'
+import { useRancher } from '@/stores/rancher'
+import { forgetAccess } from '@/lib/access'
 import { errMsg, newId, on } from '@/lib/bridge'
-import type { DockTab, NavigateTarget, NewDockTab, Row, RowAction, View } from '@/lib/types'
+import type { DockTab, NavigateTarget, NewDockTab, Row, RowAction, View, ContainerAction } from '@/lib/types'
 
 const store = useClusters()
+const rancher = useRancher()
 const { contexts, active, server, selectedNamespaces, connecting } = storeToRefs(store)
 onMounted(() => {
   void store.load().finally(() => {
@@ -254,8 +259,10 @@ function openClusterMenu(e: MouseEvent, name: string) {
     { value: 'label', label: tr('Nome e cor…'), separatorBefore: true },
     { value: 'prod', label: isProd(name) ? tr('Desmarcar produção') : tr('Marcar como produção') },
     { value: 'ro', label: isReadOnly(name) ? tr('Permitir alterações') : tr('Somente leitura') },
+    { value: 'notify', label: clusterPrefs.value[name]?.notifyCrash ? tr('Parar avisos de pods caindo') : tr('Avisar quando pods caírem') },
     { value: 'copy', label: tr('Copiar nome'), separatorBefore: true },
   )
+  if (rancher.serverOf(c.source)?.state === 'ok') items.push({ value: 'kubeconfig', label: tr('Copiar kubeconfig') })
   tabMenu.value = {
     x: e.clientX, y: e.clientY, title: name, items,
     run: (v) => {
@@ -264,10 +271,30 @@ function openClusterMenu(e: MouseEvent, name: string) {
       else if (v === 'label') labelFor.value = name
       else if (v === 'prod') void setPrefs(name, { production: !isProd(name) }).then(() => flash(isProd(name) ? tr('{a} marcado como produção', { a: name }) : tr('{a} não é mais produção', { a: name })))
       else if (v === 'ro') void setPrefs(name, { readOnly: !isReadOnly(name) }).then(() => flash(isReadOnly(name) ? tr('{a} em somente leitura', { a: name }) : tr('{a} aceita alterações', { a: name })))
+      else if (v === 'notify') {
+        const on = !clusterPrefs.value[name]?.notifyCrash
+        void setPrefs(name, { notifyCrash: on }).then(() => {
+          if (!on) void StopCrashes(name)
+          flash(on ? tr('{a}: aviso no sistema quando um pod entrar em CrashLoop ou OOMKilled (enquanto conectado)', { a: name }) : tr('{a}: avisos desligados', { a: name }))
+        })
+      }
       else if (v === 'copy') void ClipboardSetText(name)
+      else if (v === 'kubeconfig') {
+        void rancher.kubeconfig(name).then(ClipboardSetText)
+          .then(() => flash(tr('Kubeconfig de {a} copiado (token próprio, revogável no Rancher)', { a: name })))
+          .catch((e) => flash(errMsg(e)))
+      }
     },
   }
 }
+
+// Crash notifications run in the backend for every connected cluster that has
+// them on (they keep working while the window is minimized). Idempotent.
+watch([contexts, clusterPrefs], () => {
+  for (const c of contexts.value) {
+    if (c.connected && clusterPrefs.value[c.name]?.notifyCrash) void WatchCrashes(c.name).catch(() => {})
+  }
+}, { immediate: true })
 
 // Disconnect: close that cluster's streams first (a node shell removes its pod
 // on close), then the session; its saved main tabs come back on reconnect.
@@ -277,6 +304,7 @@ function disconnectCluster(name: string) {
   const run = async () => {
     for (const t of streams) closeTab(t.id)
     await store.disconnect(name)
+    forgetAccess(name) // permissions are asked again on the next connection
     flash(tr('Desconectado de {a}', { a: name }))
   }
   const parts = [
@@ -386,6 +414,7 @@ const showHelp = ref(false)
 const showSettings = ref(false)
 const labelFor = ref('') // cluster whose name/color is being edited
 const kubectlFor = shallowRef<{ kind: resources.Kind; row: Row } | null>(null)
+const filesFor = shallowRef<{ namespace: string; pod: string; container?: string } | null>(null)
 const isMac = /Mac/i.test(navigator.platform)
 const mod = isMac ? '⌘' : 'Ctrl+'
 
@@ -615,6 +644,9 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
     case 'kubectl':
       kubectlFor.value = { kind: k, row }
       break
+    case 'files':
+      filesFor.value = { namespace: ns, pod: row.name }
+      break
     case 'delete':
       confirm(tr('Excluir {a} {b}?', { a: k.kind, b: row.name }), async () => { await Delete(c, k, ns, row.name, false); flash(tr('{a} excluído', { a: row.name })) }, true)
       break
@@ -625,6 +657,23 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
     case 'restart':
       confirm(tr('Reiniciar (rollout restart) {a}?', { a: row.name }), async () => { await Restart(c, k, ns, row.name); flash(tr('{a} reiniciando', { a: row.name })) }, isProd(c))
       break
+    case 'runnow':
+      confirm(tr('Executar o CronJob {a} agora? Um Job é criado a partir do modelo dele, fora do agendamento.', { a: row.name }),
+        async () => { const job = await TriggerCronJob(c, ns, row.name); flash(tr('Job {a} criado', { a: job })) }, isProd(c))
+      break
+    case 'suspend':
+    case 'resume': {
+      const run = async () => {
+        await SuspendCronJob(c, ns, row.name, action === 'suspend')
+        flash(action === 'suspend' ? tr('{a}: agendamento suspenso', { a: row.name }) : tr('{a}: agendamento retomado', { a: row.name }))
+      }
+      if (action === 'suspend' || isProd(c)) {
+        confirm(action === 'suspend'
+          ? tr('Suspender o agendamento de {a}? Jobs já em execução continuam; novos não são criados até retomar.', { a: row.name })
+          : tr('Retomar o agendamento de {a}?', { a: row.name }), run, isProd(c))
+      } else await run().catch((e) => flash(errMsg(e)))
+      break
+    }
     case 'cordon':
     case 'uncordon':
       if (isProd(c)) confirm(tr('{a} no node {b}?', { a: action === 'cordon' ? 'Cordon' : 'Uncordon', b: row.name }), async () => { await Cordon(c, row.name, action === 'cordon'); flash(`${row.name}: ${action}`) }, true)
@@ -644,8 +693,12 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
 }
 
 // Per-container actions from the Pod details panel.
-function onContainer(action: 'logs' | 'previous' | 'shell', container: string, row: Row) {
+function onContainer(action: ContainerAction, container: string, row: Row) {
   const ns = row.namespace ?? ''
+  if (action === 'files') {
+    filesFor.value = { namespace: ns, pod: row.name, container }
+    return
+  }
   if (action === 'shell') {
     openTab({ id: newId(), type: 'shell', title: `${row.name}/${container}`, target: { namespace: ns, pod: row.name, container, command: [] } })
   } else {
@@ -814,6 +867,7 @@ const nsLabel = computed(() => (selectedNamespaces.value.length ? selectedNamesp
     <ShortcutsHelp v-if="showHelp" @close="showHelp = false" />
     <SettingsDialog v-if="showSettings" @close="showSettings = false" />
     <KubectlDialog v-if="kubectlFor && active" :cluster="active" :kind="kubectlFor.kind" :row="kubectlFor.row" @close="kubectlFor = null" @terminal="newTerminal" />
+    <PodFilesDialog v-if="filesFor && active" :cluster="active" :namespace="filesFor.namespace" :pod="filesFor.pod" :container="filesFor.container" @close="filesFor = null" />
     <ClusterLabelDialog v-if="labelFor" :cluster="labelFor" @close="labelFor = ''" />
     <UpdateDialog v-if="showUpdate && updateInfo" :info="updateInfo" @close="showUpdate = false" />
     <KubeconfigManager v-if="showKubeconfigs" :rancher="rancherKeyFor || undefined" @close="showKubeconfigs = false; rancherKeyFor = ''" @changed="store.load()" @connect="openCluster" />

@@ -31,3 +31,7 @@ export function RevealKubeconfig(arg1:string):Promise<void>;
 export function SaveKubeconfig(arg1:string,arg2:string):Promise<cluster.SavedKubeconfig>;
 
 export function SetClusterPrefs(arg1:string,arg2:settings.ClusterPrefs):Promise<void>;
+
+export function StopCrashes(arg1:string):Promise<void>;
+
+export function WatchCrashes(arg1:string):Promise<void>;
