@@ -147,11 +147,14 @@ go test ./... && (cd frontend && npm run typecheck)
 
 ## Releasing
 
-Push a tag and GitHub Actions builds every platform and publishes the release:
+Set the version in every file that mentions it, commit, then push a tag:
+GitHub Actions builds every platform and publishes the release.
 
 ```bash
+apps/desktop/scripts/bump-version.sh 0.3.1
+git commit -am "chore(release): bump version to 0.3.1"
 git tag -a v0.3.1 -m "v0.3.1"
-git push origin v0.3.1
+git push origin main v0.3.1
 ```
 
 To test the pipeline without publishing, run the **Release** workflow manually

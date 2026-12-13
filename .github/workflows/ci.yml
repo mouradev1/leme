@@ -1,5 +1,5 @@
-# Checks every push and pull request: Go tests, frontend type-check/build and
-# a dependency vulnerability scan (Go + npm).
+# Checks every push and pull request: Go formatting, lint and tests, frontend
+# type-check, unit tests and build, and a dependency vulnerability scan (Go + npm).
 name: CI
 
 on:
@@ -33,6 +33,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/desktop/frontend/package-lock.json
 
+      - name: Go formatting
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then echo "::error::run gofmt -w on:"; echo "$unformatted"; exit 1; fi
       - name: Go vet + tests
         run: |
           mkdir -p frontend/dist && touch frontend/dist/.keep  # embed target before the UI is built
@@ -42,12 +46,18 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Go module integrity
         run: go mod verify
+      # Extra static analysis (unused code, deprecated APIs, common bugs).
+      # Reports only for now: make it blocking once its findings are fixed.
+      - name: Go lint (staticcheck)
+        continue-on-error: true
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
 
       - name: Frontend
         working-directory: apps/desktop/frontend
         run: |
           npm ci
           npm run typecheck
+          npm test
           npx vite build
           npm audit --omit=dev --audit-level=high
           npm audit signatures
