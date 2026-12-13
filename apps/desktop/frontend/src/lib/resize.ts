@@ -1,10 +1,22 @@
 import { onBeforeUnmount, ref } from 'vue'
+import { zoom } from './zoom'
+
+export interface PanelWidthOptions {
+  /** Which side of the window the panel sits on: right panels are dragged by their left edge, left ones by their right edge. */
+  side?: 'left' | 'right'
+  /** Room always left for the rest of the window, in screen pixels. */
+  reserve?: number
+  /** Width kept in 100%-zoom pixels (render with px()), so the panel follows the interface zoom. */
+  zoomed?: boolean
+  max?: number
+}
 
 /**
- * Width of a right-side panel that the user resizes by dragging its left
- * edge. Remembered per panel (key) across restarts.
+ * Width of a side panel that the user resizes by dragging its inner edge.
+ * Remembered per panel (key) across restarts.
  */
-export function usePanelWidth(key: string, initial: number, min = 360) {
+export function usePanelWidth(key: string, initial: number, min = 360, opts: PanelWidthOptions = {}) {
+  const { side = 'right', reserve = 420, zoomed = false } = opts
   const storageKey = `leme:w:${key}`
   const width = ref(read() ?? initial)
   const dragging = ref(false)
@@ -20,10 +32,13 @@ export function usePanelWidth(key: string, initial: number, min = 360) {
     }
   }
 
-  const max = () => Math.max(min, window.innerWidth - 420) // always leave room for the list
+  const scale = () => (zoomed ? zoom.value : 1)
+  // Always leave room for the list.
+  const max = () => Math.max(min, Math.min(opts.max ?? Infinity, (window.innerWidth - reserve) / scale()))
 
   function onMove(e: MouseEvent) {
-    width.value = Math.min(Math.max(startW + (startX - e.clientX), min), max())
+    const delta = (side === 'right' ? startX - e.clientX : e.clientX - startX) / scale()
+    width.value = Math.min(Math.max(startW + delta, min), max())
   }
   function stop() {
     if (!dragging.value) return

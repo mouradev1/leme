@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -75,5 +76,13 @@ func TestRolloutStatusAndUndo(t *testing.T) {
 	}
 	if _, err := RolloutUndo(ctx, s, "ns", "api", 3); err == nil {
 		t.Fatal("undo to the current revision accepted")
+	}
+
+	y, err := RevisionTemplate(ctx, s, "ns", "api", 1)
+	if err != nil || !strings.Contains(y, "image: api:1") || strings.Contains(y, appsv1.DefaultDeploymentUniqueLabelKey) {
+		t.Fatalf("revision template: %q %v", y, err)
+	}
+	if _, err := RevisionTemplate(ctx, s, "ns", "api", 42); err == nil {
+		t.Fatal("missing revision accepted")
 	}
 }

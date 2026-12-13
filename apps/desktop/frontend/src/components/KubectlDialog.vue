@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue'
 import type { resources } from '../../wailsjs/go/models'
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
-import { isKind } from '@/lib/actions'
+import { kubectlCommands } from '@/lib/kubectl'
 import { tr } from '@/lib/i18n'
 import type { Row } from '@/lib/types'
 import { useRancher } from '@/stores/rancher'
@@ -16,50 +16,12 @@ import Icon from './Icon.vue'
 const props = defineProps<{ cluster: string; kind: resources.Kind; row: Row }>()
 const emit = defineEmits<{ close: []; terminal: [] }>()
 
-const q = (s: string) => (/^[\w.@:/=+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`)
-
 // Rancher clusters exist only inside Leme (no kubeconfig entry), so --context
 // would not work outside it; Leme's local terminal is already pointed at them.
 const clusters = useClusters()
 const fromRancher = computed(() => !!useRancher().serverOf(clusters.contexts.find((c) => c.name === props.cluster)?.source ?? ''))
 
-const commands = computed(() => {
-  const k = props.kind
-  const ns = props.row.namespace
-  const base = `kubectl${fromRancher.value ? '' : ` --context ${q(props.cluster)}`}${ns ? ` -n ${q(ns)}` : ''}`
-  const ref = `${k.resource}${k.group ? `.${k.group}` : ''}/${props.row.name}`
-  const out: [string, string][] = [
-    [tr('Ver o YAML'), `${base} get ${ref} -o yaml`],
-    [tr('Descrever (eventos e estado)'), `${base} describe ${ref}`],
-  ]
-  if (isKind(k, '', 'pods')) {
-    out.push(
-      [tr('Logs ao vivo'), `${base} logs -f ${props.row.name} --all-containers`],
-      [tr('Logs da execução anterior'), `${base} logs ${props.row.name} --previous --all-containers`],
-      [tr('Shell no container'), `${base} exec -it ${props.row.name} -- sh`],
-      [tr('Reiniciar (excluir o pod)'), `${base} delete pod ${props.row.name}`],
-    )
-  }
-  const workload = isKind(k, 'apps', 'deployments') || isKind(k, 'apps', 'statefulsets') || isKind(k, 'apps', 'daemonsets')
-  if (workload) {
-    out.push(
-      [tr('Logs ao vivo'), `${base} logs -f ${ref} --all-containers`],
-      [tr('Reiniciar (rollout)'), `${base} rollout restart ${ref}`],
-      [tr('Acompanhar o rollout'), `${base} rollout status ${ref}`],
-      [tr('Histórico de versões'), `${base} rollout history ${ref}`],
-    )
-    if (!isKind(k, 'apps', 'daemonsets')) out.push([tr('Escalar'), `${base} scale ${ref} --replicas=2`])
-    if (isKind(k, 'apps', 'deployments')) out.push([tr('Voltar para a versão anterior'), `${base} rollout undo ${ref}`])
-  }
-  if (isKind(k, '', 'services')) out.push([tr('Port-forward'), `${base} port-forward ${ref} 8080:80`])
-  if (isKind(k, '', 'nodes')) {
-    out.push(
-      [tr('Cordon'), `${base} cordon ${props.row.name}`],
-      [tr('Drain'), `${base} drain ${props.row.name} --ignore-daemonsets --delete-emptydir-data`],
-    )
-  }
-  return out
-})
+const commands = computed(() => kubectlCommands(props.cluster, props.kind, props.row, fromRancher.value))
 
 const copied = ref('')
 async function copy(cmd: string) {

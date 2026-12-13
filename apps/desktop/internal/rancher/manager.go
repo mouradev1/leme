@@ -389,6 +389,34 @@ func (m *Manager) ProjectNames(ctx context.Context, context string) (map[string]
 	return m.client(u).Projects(ctx, tok, id)
 }
 
+// Kubeconfig returns a kubeconfig for the cluster behind a context, made by
+// Rancher with a token of its own (see Client.GenerateKubeconfig).
+func (m *Manager) Kubeconfig(ctx context.Context, context string) (string, error) {
+	u, _, ok := m.Owner(context)
+	if !ok {
+		return "", fmt.Errorf(i18n.T("%s não é um cluster do Rancher", "%s is not a Rancher cluster"), context)
+	}
+	srv, _ := m.find(u)
+	var id string
+	for _, c := range srv.Clusters {
+		if srv.Name+"/"+c.Name == context {
+			id = c.ID
+		}
+	}
+	tok, err := m.secrets.Get(u)
+	if err != nil {
+		return "", errors.New(i18n.T("entre no Rancher antes de exportar o kubeconfig", "log in to Rancher before exporting the kubeconfig"))
+	}
+	if id == "" {
+		return "", fmt.Errorf(i18n.T("cluster %s não encontrado no Rancher", "cluster %s not found in Rancher"), context)
+	}
+	cfg, err := m.client(u).GenerateKubeconfig(ctx, tok, id)
+	if errors.Is(err, ErrUnauthorized) {
+		m.MarkExpired(u)
+	}
+	return cfg, err
+}
+
 // HasToken: false means the user must log in before connecting.
 func (m *Manager) HasToken(u string) bool {
 	_, err := m.secrets.Get(u)

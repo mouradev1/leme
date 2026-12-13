@@ -63,6 +63,14 @@ func (a *RancherAPI) NamespaceProjects(cluster string) (map[string]string, error
 	return out, nil
 }
 
+// Kubeconfig exports a Rancher cluster's kubeconfig (for kubectl and other
+// tools outside Leme). Rancher creates a separate token for it.
+func (a *RancherAPI) Kubeconfig(cluster string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return a.d.Rancher.Kubeconfig(ctx, cluster)
+}
+
 const projectLabel = "field.cattle.io/projectId"
 
 // Info: server version and enabled login methods (to explain login issues).

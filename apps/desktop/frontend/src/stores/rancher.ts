@@ -1,7 +1,7 @@
 import { tr } from '@/lib/i18n'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
-import { Add, CancelLogin, Info, List, Login, LoginWithKey, Logout, Refresh, Remove } from '../../wailsjs/go/api/RancherAPI'
+import { Add, CancelLogin, Info, Kubeconfig, List, Login, LoginWithKey, Logout, Refresh, Remove } from '../../wailsjs/go/api/RancherAPI'
 import type { rancher } from '../../wailsjs/go/models'
 import { on } from '@/lib/bridge'
 
@@ -66,5 +66,7 @@ export const useRancher = defineStore('rancher', () => {
     refresh: (url: string) => Refresh(url),
     logout: (url: string) => Logout(url),
     remove: (url: string) => Remove(url),
+    /** A kubeconfig made by Rancher for one cluster (its own token, revocable in Rancher). */
+    kubeconfig: (context: string) => Kubeconfig(context),
   }
 })

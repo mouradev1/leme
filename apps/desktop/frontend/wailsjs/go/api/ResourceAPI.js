@@ -6,6 +6,10 @@ export function Apply(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['Apply'](arg1, arg2, arg3);
 }
 
+export function CanI(arg1, arg2) {
+  return window['go']['api']['ResourceAPI']['CanI'](arg1, arg2);
+}
+
 export function Catalog(arg1) {
   return window['go']['api']['ResourceAPI']['Catalog'](arg1);
 }
@@ -16,6 +20,10 @@ export function Cordon(arg1, arg2, arg3) {
 
 export function Delete(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['api']['ResourceAPI']['Delete'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function DownloadFromPod(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['DownloadFromPod'](arg1, arg2, arg3);
 }
 
 export function Drain(arg1, arg2, arg3, arg4) {
@@ -50,6 +58,10 @@ export function Restart(arg1, arg2, arg3, arg4) {
   return window['go']['api']['ResourceAPI']['Restart'](arg1, arg2, arg3, arg4);
 }
 
+export function RevisionTemplate(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['ResourceAPI']['RevisionTemplate'](arg1, arg2, arg3, arg4);
+}
+
 export function Rollout(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['Rollout'](arg1, arg2, arg3);
 }
@@ -70,8 +82,20 @@ export function SetData(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['api']['ResourceAPI']['SetData'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
+export function SuspendCronJob(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['ResourceAPI']['SuspendCronJob'](arg1, arg2, arg3, arg4);
+}
+
 export function TailLogs(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['api']['ResourceAPI']['TailLogs'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function TriggerCronJob(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['TriggerCronJob'](arg1, arg2, arg3);
+}
+
+export function UploadToPod(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['UploadToPod'](arg1, arg2, arg3);
 }
 
 export function WorkloadPods(arg1, arg2, arg3, arg4) {

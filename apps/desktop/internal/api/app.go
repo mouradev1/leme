@@ -84,8 +84,9 @@ func (a *App) reapIdle(ctx context.Context) {
 	}
 }
 
-func (a *App) Shutdown(context.Context) {
+func (a *App) Shutdown(ctx context.Context) {
 	a.d.Hub.StopAll()
+	a.d.cleanupNotifications(ctx)
 	a.d.Terminals.CloseAll()
 	a.d.Forwards.StopAll()
 	a.d.Clusters.Close()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
-import { allowedIn, isReadOnly } from '@/lib/guard'
+import { isReadOnly } from '@/lib/guard'
 import { addRecent } from '@/lib/recents'
 import { findProblems } from '@/lib/problems'
 import { px, zoom } from '@/lib/zoom'
@@ -22,12 +23,13 @@ import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
 import { useMetrics } from '@/composables/useMetrics'
+import { useColumnWidths } from '@/composables/useColumnWidths'
 import { useClusters } from '@/stores/clusters'
-import type { Column, NavigateTarget, Row, RowAction } from '@/lib/types'
+import type { Column, NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
 import { age, bytes, cell as fmt, cpu } from '@/lib/format'
 import { makeMatcher } from '@/lib/search'
 import { STATUS_COLUMNS, statusTone, toneClass } from '@/lib/status'
-import { actionLabel, actionsFor, dangerous, isKind } from '@/lib/actions'
+import { actionLabel, dangerous, isKind } from '@/lib/actions'
 import NamespaceSelect from './NamespaceSelect.vue'
 import SearchBox from './SearchBox.vue'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   bulkDelete: [rows: Row[]]
   navigate: [target: NavigateTarget]
   create: []
-  container: [action: 'logs' | 'previous' | 'shell', container: string, row: Row]
+  container: [action: ContainerAction, container: string, row: Row]
   focusDone: []
 }>()
 const search = defineModel<string>('search', { default: '' })
@@ -71,13 +73,19 @@ onBeforeUnmount(() => clearInterval(tick))
 const matcher = computed(() => makeMatcher(search.value, caseSensitive.value, regex.value))
 
 // Pods: one-click filters for what usually matters in an incident (same rules
-// as "Problems now" on the overview).
-type Quick = '' | 'problems' | 'restarted' | 'pending'
+// as "Problems now" on the overview). Events: only warnings.
+type Quick = '' | 'problems' | 'restarted' | 'pending' | 'warnings'
 const quick = ref<Quick>('')
 watch(() => props.kind.resource, () => (quick.value = ''))
-const quickSets = computed(() => {
-  if (!(props.kind.group === '' && props.kind.resource === 'pods')) return null
+const isEvents = computed(() => props.kind.resource === 'events' && (props.kind.group === '' || props.kind.group === 'events.k8s.io'))
+const quickSets = computed<Partial<Record<Exclude<Quick, ''>, Set<string>>> | null>(() => {
   const cols = columns.value
+  if (isEvents.value) {
+    const iType = cols.findIndex((c) => c.name.toLowerCase() === 'type')
+    if (iType < 0) return null
+    return { warnings: new Set(rows.value.filter((r) => fmt(r.cells[iType]) === 'Warning').map((r) => r.uid)) }
+  }
+  if (!isPods.value) return null
   const iStatus = cols.findIndex((c) => c.name.toLowerCase() === 'status')
   const iRestarts = cols.findIndex((c) => c.name.toLowerCase() === 'restarts')
   const problems = new Set(findProblems(cols, rows.value).map((p) => p.uid))
@@ -89,7 +97,8 @@ const quickSets = computed(() => {
   }
   return { problems, restarted, pending }
 })
-const QUICK: [Exclude<Quick, ''>, string][] = [['problems', 'Com problema'], ['restarted', 'Reiniciaram'], ['pending', 'Pendentes']]
+const QUICK_LABELS: [Exclude<Quick, ''>, string][] = [['problems', 'Com problema'], ['restarted', 'Reiniciaram'], ['pending', 'Pendentes'], ['warnings', 'Só warnings']]
+const QUICK = computed(() => QUICK_LABELS.filter(([q]) => quickSets.value?.[q]))
 
 // Kind tabs: the other common kinds of this section (Workloads, Config, Network...).
 const SKIP_SECTIONS = new Set(['Custom Resources', 'Other', 'Events', 'Namespaces', 'Nodes'])
@@ -103,10 +112,8 @@ const kindTabs = computed(() => {
 const filtered = computed(() => {
   let list = rows.value
   const qs = quickSets.value
-  if (qs && quick.value) {
-    const set = qs[quick.value]
-    list = list.filter((r) => set.has(r.uid))
-  }
+  const set = quick.value ? qs?.[quick.value] : undefined
+  if (set) list = list.filter((r) => set.has(r.uid))
   if (nsFilter.value.length > 1) {
     const set = new Set(nsFilter.value)
     list = list.filter((r) => set.has(r.namespace ?? ''))
@@ -271,7 +278,12 @@ const WIDTHS: Record<string, [string, number]> = {
   owner: ['minmax(110px,1fr)', 110], age: ['70px', 70], menu: ['44px', 44],
 }
 const scalePx = (t: string) => t.replace(/(\d+)px/g, (_, n) => `${px(Number(n))}px`)
+// Widths set by dragging a header's right edge (per kind); the rest stay automatic.
+const colWidths = useColumnWidths(`${props.kind.group}/${props.kind.resource}`)
+const FIXED = new Set(['select', 'menu'])
 const tracks = computed(() => table.getVisibleLeafColumns().map((c) => {
+  const set = colWidths.widths.value[c.id]
+  if (set && !FIXED.has(c.id)) return [`${px(set)}px`, px(set)] as [string, number]
   const [css, w] = WIDTHS[c.id] ?? ['minmax(100px,1fr)', 100]
   return [scalePx(css), px(w)] as [string, number]
 }))
@@ -338,7 +350,7 @@ function openMenu(e: MouseEvent, row: Row) {
 }
 const menuItems = computed<MenuItem<RowAction>[]>(() => {
   if (!menu.value) return []
-  return (['details', ...allowedIn(props.cluster, actionsFor(props.kind, menu.value.row))] as RowAction[]).map((a) => ({
+  return (['details', ...rowActions(props.cluster, props.kind, menu.value.row)] as RowAction[]).map((a) => ({
     value: a, label: tr(actionLabel[a]), danger: dangerous.has(a), separatorBefore: a === 'delete',
   }))
 })
@@ -383,7 +395,7 @@ function onKey(e: KeyboardEvent) {
   const a = KEY_ACTION[e.key]
   const row = liveSelected.value
   if (!a || !row) return
-  if (!allowedIn(props.cluster, actionsFor(props.kind, row)).includes(a)) return
+  if (!rowActions(props.cluster, props.kind, row).includes(a)) return
   e.preventDefault()
   onAction(a, row)
 }
@@ -428,8 +440,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             v-for="[q, l] in QUICK" :key="q"
             class="rounded border px-2 py-0.5 text-xs tabular-nums"
             :class="quick === q ? 'border-sky-600 bg-sky-500/15 text-sky-200' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'"
-            :title="tr('Mostrar só estes pods (clique de novo para ver todos)')" @click="quick = quick === q ? '' : q"
-          >{{ tr(l) }} <span :class="quickSets[q].size && q === 'problems' ? 'text-rose-300' : 'text-zinc-500'">{{ quickSets[q].size }}</span></button>
+            :title="isEvents ? tr('Mostrar só eventos do tipo Warning (clique de novo para ver todos)') : tr('Mostrar só estes pods (clique de novo para ver todos)')" @click="quick = quick === q ? '' : q"
+          >{{ tr(l) }} <span :class="!quickSets[q]?.size ? 'text-zinc-500' : q === 'problems' ? 'text-rose-300' : q === 'warnings' ? 'text-amber-300' : 'text-zinc-500'">{{ quickSets[q]?.size ?? 0 }}</span></button>
         </div>
         <span v-if="metricsScope && !metricsOk" class="text-[0.6875rem] text-zinc-600" :title="tr('metrics-server não encontrado no cluster')">{{ tr('sem métricas') }}</span>
         <div class="ml-auto flex min-w-[420px] flex-1 items-center justify-end gap-2">
@@ -461,12 +473,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           >
             <div
               v-for="header in hg.headers" :key="header.id"
-              class="flex items-center gap-1 truncate px-3 select-none"
+              class="relative flex h-full items-center gap-1 truncate px-3 select-none"
               :class="header.column.getCanSort() && 'cursor-pointer hover:text-zinc-100'"
               @click="header.column.getCanSort() && header.column.toggleSorting()"
             >
               <FlexRender :render="header.column.columnDef.header" :props="header.getContext()" />
               <span v-if="header.column.getIsSorted()" class="text-sky-400">{{ header.column.getIsSorted() === 'asc' ? '↑' : '↓' }}</span>
+              <span
+                v-if="!FIXED.has(header.id)"
+                class="absolute inset-y-1.5 right-0 w-1.5 cursor-col-resize border-r border-zinc-800 hover:border-sky-500"
+                :class="colWidths.resizing.value === header.id && 'border-sky-500'"
+                :title="tr('Arraste para ajustar a largura (duplo clique: automática)')"
+                @click.stop @mousedown="colWidths.start(header.id, $event, ($event.currentTarget as HTMLElement).parentElement)"
+                @dblclick.stop="colWidths.reset(header.id)"
+              />
             </div>
           </div>
 

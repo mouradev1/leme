@@ -205,6 +205,23 @@ func (c *Client) Logout(ctx context.Context, token string) error {
 }
 
 // ProxyURL is the API server address of a cluster, through Rancher.
+// GenerateKubeconfig asks Rancher for a kubeconfig of one cluster, the same
+// as "Download KubeConfig" in its UI. Rancher creates a token of its own for
+// it (listed under the user's API keys, revocable there), so Leme's session
+// token never leaves the keychain.
+func (c *Client) GenerateKubeconfig(ctx context.Context, token, clusterID string) (string, error) {
+	var out struct {
+		Config string `json:"config"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/v3/clusters/"+url.PathEscape(clusterID)+"?action=generateKubeconfig", token, &out); err != nil {
+		return "", err
+	}
+	if out.Config == "" {
+		return "", errors.New("rancher: empty kubeconfig")
+	}
+	return out.Config, nil
+}
+
 func (c *Client) ProxyURL(clusterID string) string {
 	return c.Base + "/k8s/clusters/" + url.PathEscape(clusterID)
 }

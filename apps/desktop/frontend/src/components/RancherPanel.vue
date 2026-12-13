@@ -6,7 +6,7 @@
  */
 import { tr } from '@/lib/i18n'
 import { onMounted, ref, watch } from 'vue'
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
+import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import { storeToRefs } from 'pinia'
 import { errMsg } from '@/lib/bridge'
 import { stateLabel, useRancher } from '@/stores/rancher'
@@ -39,6 +39,13 @@ async function run(id: string, fn: () => Promise<string | void>) {
     busy.value = ''
   }
 }
+
+// For kubectl and other tools: Rancher makes the kubeconfig with a token of
+// its own, so Leme's session token stays in the keychain.
+const copyKubeconfig = (c: string) => run(`kc:${c}`, async () => {
+  await ClipboardSetText(await store.kubeconfig(c))
+  return tr('Kubeconfig de {a} copiado. O Rancher criou um token só para ele, que pode ser revogado em API Keys no Rancher.', { a: c })
+})
 
 const add = () => run('add', async () => {
   const s = await store.add(url.value, name.value)
@@ -182,11 +189,17 @@ const dot: Record<string, string> = { ok: 'bg-emerald-400', expired: 'bg-amber-4
           <button class="h-7 rounded-md bg-zinc-800 px-3 text-xs hover:bg-zinc-700 disabled:opacity-50" :disabled="!!busy || !key" @click="useKey(s.url)">{{ tr('Usar chave') }}</button>
         </div>
         <div v-if="openList === s.url && s.clusters.length" class="mt-2 flex flex-wrap gap-1.5 pl-3.5">
-          <button
-            v-for="c in s.clusters" :key="c"
-            class="rounded-md border border-zinc-700 px-2 py-0.5 font-mono text-xs text-zinc-200 hover:border-sky-600 hover:text-sky-300"
-            :title="s.state === 'ok' ? tr('Conectar') : tr('Entre no Rancher primeiro')" @click="emit('connect', c)"
-          >{{ c }}</button>
+          <span v-for="c in s.clusters" :key="c" class="inline-flex overflow-hidden rounded-md border border-zinc-700 hover:border-zinc-600">
+            <button
+              class="px-2 py-0.5 font-mono text-xs text-zinc-200 hover:text-sky-300"
+              :title="s.state === 'ok' ? tr('Conectar') : tr('Entre no Rancher primeiro')" @click="emit('connect', c)"
+            >{{ c }}</button>
+            <button
+              v-if="s.state === 'ok'"
+              class="grid w-6 place-items-center border-l border-zinc-700 text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
+              :disabled="!!busy" :title="tr('Copiar kubeconfig (para usar com kubectl)')" @click="copyKubeconfig(c)"
+            ><Icon :name="busy === `kc:${c}` ? 'refresh' : 'copy'" :size="11" /></button>
+          </span>
         </div>
       </li>
     </ul>

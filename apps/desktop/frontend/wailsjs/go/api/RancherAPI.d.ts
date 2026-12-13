@@ -8,6 +8,8 @@ export function CancelLogin(arg1:string):Promise<void>;
 
 export function Info(arg1:string):Promise<rancher.Info>;
 
+export function Kubeconfig(arg1:string):Promise<string>;
+
 export function List():Promise<Array<rancher.Status>>;
 
 export function Login(arg1:string):Promise<rancher.Status>;

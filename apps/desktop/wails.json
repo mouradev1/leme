@@ -10,7 +10,7 @@
   "info": {
     "companyName": "Leme",
     "productName": "Leme",
-    "productVersion": "0.3.1",
+    "productVersion": "0.5.0",
     "copyright": "Copyright © 2026 Leme contributors",
     "comments": "IDE desktop leve para Kubernetes"
   }

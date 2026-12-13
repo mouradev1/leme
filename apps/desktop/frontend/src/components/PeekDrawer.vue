@@ -11,7 +11,7 @@ import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
 import { useMetrics } from '@/composables/useMetrics'
 import { isKind } from '@/lib/actions'
-import type { NavigateTarget, Row, RowAction } from '@/lib/types'
+import type { NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
 import DetailsDrawer from './DetailsDrawer.vue'
 import Icon from './Icon.vue'
 
@@ -28,7 +28,7 @@ const emit = defineEmits<{
   open: []
   action: [action: RowAction, row: Row, kind: resources.Kind]
   navigate: [NavigateTarget]
-  container: [action: 'logs' | 'previous' | 'shell', container: string, row: Row]
+  container: [action: ContainerAction, container: string, row: Row]
 }>()
 
 const ns = computed(() => (props.kind.namespaced ? props.namespace ?? '' : ''))

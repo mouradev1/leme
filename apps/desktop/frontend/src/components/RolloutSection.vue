@@ -8,6 +8,7 @@ import { errMsg } from '@/lib/bridge'
 import { confirmKey, toastKey } from '@/lib/confirm'
 import { age } from '@/lib/format'
 import { isReadOnly } from '@/lib/guard'
+import RevisionDiffDialog from './RevisionDiffDialog.vue'
 
 const props = defineProps<{ cluster: string; namespace: string; name: string; rv: string }>()
 const confirm = inject(confirmKey)
@@ -30,6 +31,13 @@ const pct = (n: number) => (data.value && data.value.desired ? Math.min(100, (n 
 const shortImage = (img: string) => img.split('/').pop() ?? img
 const when = (iso: string) => (iso ? age(Date.parse(iso), Date.now()) : '')
 const canUndo = computed(() => !isReadOnly(props.cluster) && (data.value?.history?.length ?? 0) > 1)
+
+// Compare a revision with the current one (older on the left).
+const compare = ref<{ from: number; to: number } | null>(null)
+function compareWith(h: ops.Revision) {
+  const cur = data.value?.revision ?? 0
+  compare.value = h.revision < cur ? { from: h.revision, to: cur } : { from: cur, to: h.revision }
+}
 
 function undo(rev: ops.Revision | null) {
   const label = rev ? tr('a revisão {a} ({b})', { a: rev.revision, b: rev.images.map(shortImage).join(', ') }) : tr('a versão anterior')
@@ -67,10 +75,14 @@ function undo(rev: ops.Revision | null) {
             <div v-if="h.changeCause" class="truncate text-zinc-500" :title="h.changeCause">{{ h.changeCause }}</div>
           </div>
           <span class="shrink-0 text-zinc-500">{{ when(h.created) }}</span>
+          <button v-if="!h.current" class="shrink-0 text-zinc-400 hover:text-zinc-100" :title="tr('Ver o que muda entre esta revisão e a atual')" @click="compareWith(h)">{{ tr('comparar') }}</button>
           <span v-if="h.current" class="shrink-0 rounded bg-emerald-500/15 px-1.5 text-emerald-300">{{ tr('atual') }}</span>
           <button v-else-if="canUndo" class="shrink-0 text-sky-400 hover:text-sky-300" @click="undo(h)">{{ tr('voltar') }}</button>
         </li>
       </ul>
     </template>
+    <Teleport to="body">
+      <RevisionDiffDialog v-if="compare" :cluster="cluster" :namespace="namespace" :name="name" :from="compare.from" :to="compare.to" @close="compare = null" />
+    </Teleport>
   </section>
 </template>

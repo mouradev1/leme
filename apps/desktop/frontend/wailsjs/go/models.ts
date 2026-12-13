@@ -360,6 +360,43 @@ export namespace ops {
 
 }
 
+export namespace podfiles {
+	
+	export class Result {
+	    path: string;
+	    files: number;
+	    bytes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Result(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.files = source["files"];
+	        this.bytes = source["bytes"];
+	    }
+	}
+	export class Target {
+	    namespace: string;
+	    pod: string;
+	    container: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Target(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.namespace = source["namespace"];
+	        this.pod = source["pod"];
+	        this.container = source["container"];
+	    }
+	}
+
+}
+
 export namespace pods {
 	
 	export class Condition {
@@ -776,6 +813,26 @@ export namespace rancher {
 
 export namespace resources {
 	
+	export class AccessCheck {
+	    verb: string;
+	    group: string;
+	    resource: string;
+	    subresource: string;
+	    namespace: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AccessCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.verb = source["verb"];
+	        this.group = source["group"];
+	        this.resource = source["resource"];
+	        this.subresource = source["subresource"];
+	        this.namespace = source["namespace"];
+	    }
+	}
 	export class ApplyOptions {
 	    dryRun: boolean;
 	
@@ -952,6 +1009,7 @@ export namespace settings {
 	    readOnly?: boolean;
 	    alias?: string;
 	    color?: string;
+	    notifyCrash?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ClusterPrefs(source);
@@ -963,6 +1021,7 @@ export namespace settings {
 	        this.readOnly = source["readOnly"];
 	        this.alias = source["alias"];
 	        this.color = source["color"];
+	        this.notifyCrash = source["notifyCrash"];
 	    }
 	}
 

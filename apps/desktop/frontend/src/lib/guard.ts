@@ -32,7 +32,7 @@ export const clusterBg = (c: string) => {
 }
 export const isReadOnly = (c: string) => !!clusterPrefs.value[c]?.readOnly
 
-/** Actions that never change the cluster. */
-const READ_ONLY_OK = new Set<RowAction>(['details', 'copy', 'logs', 'portforward', 'kubectl'])
+/** Actions that never change the cluster ('files' only downloads there: sending is hidden). */
+const READ_ONLY_OK = new Set<RowAction>(['details', 'copy', 'logs', 'portforward', 'kubectl', 'files'])
 export const allowedIn = (cluster: string, actions: RowAction[]) =>
   isReadOnly(cluster) ? actions.filter((a) => READ_ONLY_OK.has(a)) : actions
