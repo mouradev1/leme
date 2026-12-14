@@ -34,3 +34,20 @@ export function usePauseWhenHidden(pause: () => void, resume: () => void) {
     document.removeEventListener('visibilitychange', onChange)
   })
 }
+
+/**
+ * Calls `fn` every `ms` while the window is visible. When the window has been
+ * hidden for the grace period the timer stops; on return `fn` runs once right
+ * away (the data is stale by then) and the timer restarts.
+ */
+export function usePolling(fn: () => void, ms: number) {
+  let timer = window.setInterval(fn, ms)
+  usePauseWhenHidden(
+    () => clearInterval(timer),
+    () => {
+      fn()
+      timer = window.setInterval(fn, ms)
+    },
+  )
+  onScopeDispose(() => clearInterval(timer))
+}
