@@ -153,8 +153,8 @@ GitHub Actions builds every platform and publishes the release.
 ```bash
 apps/desktop/scripts/bump-version.sh 0.3.1
 git commit -am "chore(release): bump version to 0.3.1"
-git tag -a v0.6.0 -m "v0.6.0"
-git push origin main v0.6.0
+git tag -a v0.6.1 -m "v0.6.1"
+git push origin main v0.6.1
 ```
 
 To test the pipeline without publishing, run the **Release** workflow manually
