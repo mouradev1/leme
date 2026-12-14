@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   check:
+    # Dependabot writes long titles ("... in /apps/desktop in the go-minor-patch
+    # group across 1 directory") that can't fit the limit; its commits already
+    # use the build(deps) prefix. A skipped job counts as passing.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Conventional Commit title
