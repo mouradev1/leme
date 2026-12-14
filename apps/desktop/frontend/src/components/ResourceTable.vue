@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rowActions } from '@/lib/access'
+import { canCreate, rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
 import { isReadOnly } from '@/lib/guard'
 import { addRecent } from '@/lib/recents'
@@ -546,7 +546,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     />
 
     <button
-      v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster)"
+      v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster) && canCreate(cluster, kind, queryNs)"
       class="absolute right-6 bottom-6 z-20 grid h-11 w-11 place-items-center rounded-full bg-sky-500 text-2xl leading-none text-white shadow-lg shadow-sky-900/50 transition hover:scale-105 hover:bg-sky-400"
       :title="tr('Criar {k}', { k: kind.kind })" @click="emit('create')"
     >+</button>
