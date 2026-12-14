@@ -65,7 +65,15 @@ func newSession(ctx context.Context, name string, cc clientcmd.ClientConfig, onU
 	if err != nil {
 		return nil, err
 	}
-	kube, err := kubernetes.NewForConfigAndClient(cfg, hc)
+	// Built-in types (pods, nodes, events...) travel as protobuf, like kubectl
+	// does: several times smaller and cheaper to decode than JSON, which
+	// matters for whole-cluster pod lists and watches. JSON stays accepted
+	// for servers or proxies that can't answer in protobuf; the dynamic
+	// client (CRDs) and the table requests keep JSON.
+	kcfg := rest.CopyConfig(cfg)
+	kcfg.ContentType = "application/vnd.kubernetes.protobuf"
+	kcfg.AcceptContentTypes = "application/vnd.kubernetes.protobuf,application/json"
+	kube, err := kubernetes.NewForConfigAndClient(kcfg, hc)
 	if err != nil {
 		return nil, err
 	}
