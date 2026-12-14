@@ -12,6 +12,9 @@ export function useLogStream(cluster: Ref<string>, opts: Ref<stream.LogOptions |
 
   let buf: LogLine[] = []
   let subId = ''
+  // Bumped on every (re)start, so a slow "older lines" fetch can tell that the
+  // stream it was made for is gone.
+  const generation = ref(0)
   let off: (() => void) | null = null
   // New array per frame (pointer copy, ~µs) so computeds downstream re-run;
   // mutating in place + triggerRef would be swallowed by computed identity checks.
@@ -39,6 +42,7 @@ export function useLogStream(cluster: Ref<string>, opts: Ref<stream.LogOptions |
 
   async function start() {
     stop()
+    generation.value++
     buf = []
     lines.value = []
     error.value = ''
@@ -54,8 +58,22 @@ export function useLogStream(cluster: Ref<string>, opts: Ref<stream.LogOptions |
     }
   }
 
+  /**
+   * Puts older lines in front, within the memory cap: when the buffer is full
+   * only the newest of them fit. Returns how many were added.
+   */
+  function prepend(older: LogLine[]) {
+    const room = Math.max(0, max - buf.length)
+    const add = older.length > room ? older.slice(older.length - room) : older
+    if (add.length) {
+      buf = add.concat(buf)
+      lines.value = buf.slice()
+    }
+    return add.length
+  }
+
   watch([cluster, opts], start, { immediate: true, deep: true })
   onScopeDispose(stop)
 
-  return { lines, status, error, restart: start, stop }
+  return { lines, status, error, generation, max, restart: start, stop, prepend }
 }

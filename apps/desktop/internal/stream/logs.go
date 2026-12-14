@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,10 +32,14 @@ type LogOptions struct {
 	Follow       bool        `json:"follow"`
 }
 
+// LogLine is one log line. TS is the kubelet timestamp (RFC 3339, UTC): it is
+// always requested, so the UI can show or hide it without restarting the
+// stream, and so older lines can be fetched without overlapping.
 type LogLine struct {
 	Pod       string `json:"p"`
 	Container string `json:"c"`
 	Text      string `json:"t"`
+	TS        string `json:"ts,omitempty"`
 }
 
 // LogEvent is the payload of topic "logs:<subID>".
@@ -73,7 +78,7 @@ func StreamLogs(ctx context.Context, kube kubernetes.Interface, o LogOptions, em
 
 func tail(ctx context.Context, kube kubernetes.Interface, o LogOptions, t LogTarget, batch *events.Batcher[LogLine]) error {
 	opts := &corev1.PodLogOptions{
-		Container: t.Container, Follow: o.Follow, Timestamps: o.Timestamps, Previous: o.Previous,
+		Container: t.Container, Follow: o.Follow, Timestamps: true, Previous: o.Previous,
 	}
 	if o.TailLines > 0 {
 		opts.TailLines = &o.TailLines
@@ -94,10 +99,7 @@ func tail(ctx context.Context, kube kubernetes.Interface, o LogOptions, t LogTar
 			if line[len(line)-1] == '\n' {
 				line = line[:len(line)-1]
 			}
-			if len(line) > maxLine {
-				line = line[:maxLine] + " …[truncated]"
-			}
-			batch.Add(LogLine{Pod: t.Pod, Container: t.Container, Text: line})
+			batch.Add(newLine(t, line))
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
@@ -106,4 +108,26 @@ func tail(ctx context.Context, kube kubernetes.Interface, o LogOptions, t LogTar
 			return err
 		}
 	}
+}
+
+// newLine splits the kubelet timestamp off a raw line and truncates huge lines.
+func newLine(t LogTarget, raw string) LogLine {
+	ts, text := splitTS(raw)
+	if len(text) > maxLine {
+		text = text[:maxLine] + " …[truncated]"
+	}
+	return LogLine{Pod: t.Pod, Container: t.Container, Text: text, TS: ts}
+}
+
+// splitTS separates "2026-12-14T23:10:46.123456789Z text" into its parts.
+// A line without a leading timestamp is kept whole.
+func splitTS(raw string) (string, string) {
+	if len(raw) < 20 || raw[0] < '0' || raw[0] > '9' || raw[10] != 'T' {
+		return "", raw
+	}
+	i := strings.IndexByte(raw, ' ')
+	if i < 0 {
+		return raw, "" // an empty log line: only the timestamp
+	}
+	return raw[:i], raw[i+1:]
 }

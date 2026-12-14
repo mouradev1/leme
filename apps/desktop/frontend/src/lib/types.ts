@@ -41,6 +41,7 @@ export interface LogLine {
   p: string // pod
   c: string // container
   t: string // text
+  ts?: string // kubelet timestamp (RFC 3339, UTC)
 }
 
 export interface LogEvent {

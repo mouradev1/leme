@@ -6,6 +6,10 @@ export function ActiveSubscriptions() {
   return window['go']['api']['StreamAPI']['ActiveSubscriptions']();
 }
 
+export function OlderLogs(arg1, arg2) {
+  return window['go']['api']['StreamAPI']['OlderLogs'](arg1, arg2);
+}
+
 export function SaveLogs(arg1, arg2, arg3) {
   return window['go']['api']['StreamAPI']['SaveLogs'](arg1, arg2, arg3);
 }

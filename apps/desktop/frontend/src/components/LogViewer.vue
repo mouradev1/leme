@@ -10,8 +10,10 @@ import { tr } from '@/lib/i18n'
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { stream } from '../../wailsjs/go/models'
-import { SaveLogs, SaveText } from '../../wailsjs/go/api/StreamAPI'
+import { OlderLogs, SaveLogs, SaveText } from '../../wailsjs/go/api/StreamAPI'
 import { useLogStream } from '@/composables/useLogStream'
+import { errMsg } from '@/lib/bridge'
+import { tsKey } from '@/lib/logtime'
 import { px, zoom } from '@/lib/zoom'
 import type { LogLine } from '@/lib/types'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
@@ -42,10 +44,12 @@ const PERIODS: [number, string][] = [[0, 'tudo'], [300, '5 min'], [900, '15 min'
 const opts = computed(() => stream.LogOptions.createFrom({
   namespace: props.namespace,
   targets: props.targets,
+  // Timestamps always come with each line (shown or hidden here), so toggling
+  // them does not restart the stream.
   tailLines: tail.value, sinceSeconds: since.value,
-  timestamps: timestamps.value, previous: previous.value, follow: !previous.value,
+  timestamps: false, previous: previous.value, follow: !previous.value,
 }))
-const { lines, status, error } = useLogStream(toRef(props, 'cluster'), opts)
+const { lines, status, error, generation, max: maxLines, prepend } = useLogStream(toRef(props, 'cluster'), opts)
 
 const pods = computed(() => new Set(props.targets.map((t) => t.pod)))
 const multiPod = computed(() => pods.value.size > 1)
@@ -97,6 +101,9 @@ function textOf(l: LogLine): string {
   return v
 }
 
+// Shown text: the line (pretty or raw) with the timestamp in front when asked.
+const shown = (l: LogLine) => (timestamps.value && l.ts ? `${l.ts} ${textOf(l)}` : textOf(l))
+
 // ---- Filtering ----------------------------------------------------------------
 const matcher = computed<{ test: (s: string) => boolean; error?: string } | null>(() => {
   const q = search.value.trim()
@@ -139,9 +146,79 @@ watch(visible, async () => {
   virtualizer.value.scrollToIndex(visible.value.length - 1, { align: 'end' })
 })
 
+// ---- Older lines ----------------------------------------------------------------
+// The API only reads logs from the end, so reaching the top asks the backend
+// for what comes before the oldest line on screen (per source, by timestamp).
+type OlderState = 'idle' | 'loading' | 'start' | 'full' | 'error'
+const older = ref<OlderState>('idle')
+const olderErr = ref('')
+const atTop = ref(false)
+const startReached = new Set<string>()
+watch(generation, () => { older.value = 'idle'; olderErr.value = ''; startReached.clear() })
+
+async function loadOlder() {
+  if (older.value === 'loading' || older.value === 'start' || older.value === 'full' || !tail.value) return
+  // Per source: how many lines we hold and the oldest timestamp.
+  const have = new Map<string, { n: number; ts: string }>()
+  for (const l of lines.value) {
+    const k = keyOf(l), h = have.get(k)
+    if (h) h.n++
+    else have.set(k, { n: 1, ts: l.ts ?? '' })
+  }
+  const targets = props.targets
+    .map((t) => ({ ...t, key: `${t.pod}/${t.container}` }))
+    .filter((t) => !startReached.has(t.key) && have.get(t.key)?.ts)
+  if (!targets.length) { older.value = 'start'; return }
+
+  const gen = generation.value
+  older.value = 'loading'
+  const anchor = topLine()
+  try {
+    const res = await OlderLogs(props.cluster, stream.OlderRequest.createFrom({
+      namespace: props.namespace,
+      targets: targets.map((t) => ({ pod: t.pod, container: t.container, have: have.get(t.key)!.n, before: have.get(t.key)!.ts })),
+      count: targets.length > 1 ? Math.max(100, Math.round(1000 / targets.length)) : 500,
+      sinceSeconds: since.value, previous: previous.value,
+    }))
+    if (gen !== generation.value) return // the stream restarted meanwhile
+    for (const [k, done] of Object.entries(res.start ?? {})) if (done) startReached.add(k)
+    // Several sources: interleave by time, like the live stream.
+    const got = (res.lines ?? []) as LogLine[]
+    if (targets.length > 1) got.sort((a, b) => tsKey(a.ts).localeCompare(tsKey(b.ts)))
+    const added = prepend(got)
+    const errs = Object.values(res.errors ?? {})
+    if (errs.length && !got.length) { older.value = 'error'; olderErr.value = errs[0]; return }
+    older.value = added < got.length || lines.value.length >= maxLines ? 'full'
+      : targets.every((t) => startReached.has(t.key)) ? 'start' : 'idle'
+    if (added) await keepPosition(anchor)
+  } catch (e) {
+    if (gen !== generation.value) return
+    older.value = 'error'
+    olderErr.value = errMsg(e)
+  }
+}
+
+// The first line on screen and how far it is scrolled, to restore after prepending.
+function topLine() {
+  const el = scrollEl.value
+  const item = virtualizer.value.getVirtualItems().find((v) => v.end > (el?.scrollTop ?? 0))
+  return item ? { line: visible.value[item.index], offset: (el?.scrollTop ?? 0) - item.start } : null
+}
+async function keepPosition(anchor: ReturnType<typeof topLine>) {
+  await nextTick()
+  if (!anchor) return
+  const i = visible.value.indexOf(anchor.line)
+  if (i < 0) return
+  virtualizer.value.scrollToIndex(i, { align: 'start' })
+  await nextTick()
+  if (scrollEl.value) scrollEl.value.scrollTop += anchor.offset
+}
+
 function onScroll() {
   const el = scrollEl.value!
   follow.value = el.scrollHeight - el.scrollTop - el.clientHeight < 40 // re-arm at bottom
+  atTop.value = el.scrollTop < px(18) * 3
+  if (atTop.value && !follow.value && el.scrollHeight > el.clientHeight) void loadOlder()
 }
 
 const palette = ['text-sky-400', 'text-amber-400', 'text-emerald-400', 'text-fuchsia-400', 'text-rose-400', 'text-teal-300', 'text-violet-300']
@@ -184,7 +261,7 @@ async function save(kind: SaveKind) {
       }), fileName())
       if (r.path) saved.value = `Salvo: ${r.path} (${r.lines} linhas)`
     } else {
-      const text = visible.value.map((l) => (multi.value ? `[${label(l)}] ${textOf(l)}` : textOf(l))).join('\n') + '\n'
+      const text = visible.value.map((l) => (multi.value ? `[${label(l)}] ${shown(l)}` : shown(l))).join('\n') + '\n'
       const path = await SaveText(fileName(), text)
       if (path) saved.value = `Salvo: ${path} (${visible.value.length} linhas)`
     }
@@ -247,17 +324,34 @@ const savedErr = ref(false)
       ><Icon name="download" :size="14" /></button>
       <span v-if="error" class="truncate text-rose-400" :title="error">{{ error }}</span>
     </div>
-    <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto font-mono text-[0.75rem] leading-[1.125rem]" @scroll.passive="onScroll">
-      <div class="relative" :style="{ height: `${virtualizer.getTotalSize()}px` }">
-        <div
-          v-for="v in virtualizer.getVirtualItems()" :key="v.index" :ref="measure" :data-index="v.index"
-          class="absolute inset-x-0 px-3 select-text" :class="[wrap ? 'break-all whitespace-pre-wrap' : 'whitespace-pre', lineClass(visible[v.index])]"
-          :style="{ transform: `translateY(${v.start}px)` }"
-        >
-          <span v-if="multi" :class="colorOf(visible[v.index])">[{{ label(visible[v.index]) }}] </span>{{ textOf(visible[v.index]) }}
-        </div>
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <div
+        v-if="lines.length && (older === 'loading' || older === 'error' || (atTop && older !== 'idle'))"
+        class="pointer-events-none absolute inset-x-0 top-1 z-10 flex justify-center"
+      >
+        <span
+          class="pointer-events-auto rounded border px-2 py-0.5 text-[0.6875rem] shadow"
+          :class="older === 'error' ? 'border-rose-800 bg-zinc-900 text-rose-300' : 'border-zinc-700 bg-zinc-900 text-zinc-400'"
+          :title="older === 'error' ? olderErr : undefined"
+        >{{
+          older === 'loading' ? tr('Carregando linhas anteriores…')
+          : older === 'start' ? (since ? tr('Início do período escolhido') : tr('Início do log'))
+          : older === 'full' ? tr('Limite de {n} linhas na tela. Para o log inteiro, use Baixar.', { n: maxLines.toLocaleString() })
+          : tr('Não foi possível carregar as linhas anteriores')
+        }}</span>
       </div>
-      <p v-if="!visible.length && lines.length" class="px-3 py-6 text-center text-zinc-500">{{ tr('Nenhuma linha com esses filtros.') }}</p>
+      <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto font-mono text-[0.75rem] leading-[1.125rem]" @scroll.passive="onScroll">
+        <div class="relative" :style="{ height: `${virtualizer.getTotalSize()}px` }">
+          <div
+            v-for="v in virtualizer.getVirtualItems()" :key="v.index" :ref="measure" :data-index="v.index"
+            class="absolute inset-x-0 px-3 select-text" :class="[wrap ? 'break-all whitespace-pre-wrap' : 'whitespace-pre', lineClass(visible[v.index])]"
+            :style="{ transform: `translateY(${v.start}px)` }"
+          >
+            <span v-if="multi" :class="colorOf(visible[v.index])">[{{ label(visible[v.index]) }}] </span>{{ shown(visible[v.index]) }}
+          </div>
+        </div>
+        <p v-if="!visible.length && lines.length" class="px-3 py-6 text-center text-zinc-500">{{ tr('Nenhuma linha com esses filtros.') }}</p>
+      </div>
     </div>
     <ContextMenu v-if="saveMenu" :x="saveMenu.x" :y="saveMenu.y" :items="saveItems" :title="tr('Baixar logs')" @select="save" @close="saveMenu = null" />
   </div>
