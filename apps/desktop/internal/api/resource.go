@@ -356,3 +356,14 @@ func (a *ResourceAPI) WorkloadEnv(cluster string, ref resources.Ref, namespace, 
 	}
 	return pods.Env(ctx, s.Kube, namespace, spec, nil), nil
 }
+
+// ServiceEndpoints returns a Service's ports and the pod addresses behind it.
+func (a *ResourceAPI) ServiceEndpoints(cluster, namespace, name string) (resources.ServiceEndpoints, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return resources.ServiceEndpoints{}, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return resources.EndpointsOf(ctx, s.Kube, namespace, name)
+}

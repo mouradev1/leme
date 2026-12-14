@@ -3,6 +3,7 @@ import { rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
 import { isPinned, togglePin } from '@/lib/recents'
 import EnvSection from './EnvSection.vue'
+import ServiceEndpoints from './ServiceEndpoints.vue'
 import RolloutSection from './RolloutSection.vue'
 import PodLogTail from './PodLogTail.vue'
 /**
@@ -313,6 +314,11 @@ const canDelete = computed(() => acts.value.includes('delete'))
       <RolloutSection
         v-if="kind.group === 'apps' && kind.resource === 'deployments' && row.namespace"
         :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv"
+      />
+
+      <ServiceEndpoints
+        v-if="isKind(kind, '', 'services') && row.namespace"
+        :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv" @navigate="emit('navigate', $event)"
       />
 
       <EnvSection

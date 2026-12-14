@@ -82,6 +82,10 @@ export function Search(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['Search'](arg1, arg2, arg3);
 }
 
+export function ServiceEndpoints(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['ServiceEndpoints'](arg1, arg2, arg3);
+}
+
 export function SetData(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['api']['ResourceAPI']['SetData'](arg1, arg2, arg3, arg4, arg5, arg6);
 }

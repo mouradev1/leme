@@ -46,6 +46,8 @@ export function Scale(arg1:string,arg2:resources.Ref,arg3:string,arg4:string,arg
 
 export function Search(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<resources.SearchHit>>;
 
+export function ServiceEndpoints(arg1:string,arg2:string,arg3:string):Promise<resources.ServiceEndpoints>;
+
 export function SetData(arg1:string,arg2:string,arg3:string,arg4:string,arg5:Record<string, string>,arg6:string):Promise<string>;
 
 export function SuspendCronJob(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<void>;
