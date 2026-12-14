@@ -47,6 +47,21 @@ func (a *StreamAPI) StreamLogs(subID, cluster string, opts stream.LogOptions) er
 	return nil
 }
 
+// OlderLogs returns lines logged before the oldest ones the log viewer holds,
+// so scrolling to the top can keep loading history.
+func (a *StreamAPI) OlderLogs(cluster string, req stream.OlderRequest) (stream.OlderResult, error) {
+	if len(req.Targets) == 0 {
+		return stream.OlderResult{}, fmt.Errorf("no log targets")
+	}
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return stream.OlderResult{}, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return stream.Older(ctx, s.Kube, req), nil
+}
+
 type MetricsQuery struct {
 	Scope           string `json:"scope"` // pods | nodes
 	Namespace       string `json:"namespace"`

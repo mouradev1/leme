@@ -6,6 +6,8 @@ import {resources} from '../models';
 
 export function ActiveSubscriptions():Promise<number>;
 
+export function OlderLogs(arg1:string,arg2:stream.OlderRequest):Promise<stream.OlderResult>;
+
 export function SaveLogs(arg1:string,arg2:stream.LogOptions,arg3:string):Promise<api.SavedLogs>;
 
 export function SaveText(arg1:string,arg2:string):Promise<string>;
