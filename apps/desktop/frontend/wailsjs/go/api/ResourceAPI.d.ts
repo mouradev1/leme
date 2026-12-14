@@ -28,6 +28,8 @@ export function PodContainers(arg1:string,arg2:string,arg3:string):Promise<api.P
 
 export function PodDetails(arg1:string,arg2:string,arg3:string):Promise<pods.Details>;
 
+export function PodEnv(arg1:string,arg2:string,arg3:string):Promise<Array<pods.ContainerEnv>>;
+
 export function PodSelector(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):Promise<string>;
 
 export function RefreshCatalog(arg1:string):Promise<Array<resources.Kind>>;
@@ -53,5 +55,7 @@ export function TailLogs(arg1:string,arg2:string,arg3:string,arg4:string,arg5:nu
 export function TriggerCronJob(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function UploadToPod(arg1:string,arg2:podfiles.Target,arg3:string):Promise<podfiles.Result>;
+
+export function WorkloadEnv(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):Promise<Array<pods.ContainerEnv>>;
 
 export function WorkloadPods(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):Promise<resources.WorkloadPods>;

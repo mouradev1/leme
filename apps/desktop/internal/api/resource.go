@@ -324,3 +324,35 @@ func (a *ResourceAPI) CanI(cluster string, checks []resources.AccessCheck) ([]bo
 	defer cancel()
 	return resources.CanI(ctx, s.Kube, checks), nil
 }
+
+// PodEnv returns the environment of each container of a pod, with ConfigMap
+// values and downward-API fields resolved (Secret values are not sent).
+func (a *ResourceAPI) PodEnv(cluster, namespace, name string) ([]pods.ContainerEnv, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	p, err := s.Kube.CoreV1().Pods(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	return pods.Env(ctx, s.Kube, namespace, p.Spec, p), nil
+}
+
+// WorkloadEnv returns the environment defined in a workload's pod template
+// (Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, CronJob).
+func (a *ResourceAPI) WorkloadEnv(cluster string, ref resources.Ref, namespace, name string) ([]pods.ContainerEnv, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	spec, err := resources.PodTemplateOf(ctx, s, ref, namespace, name)
+	if err != nil {
+		return nil, err
+	}
+	return pods.Env(ctx, s.Kube, namespace, spec, nil), nil
+}

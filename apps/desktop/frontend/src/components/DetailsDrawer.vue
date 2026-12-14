@@ -2,6 +2,7 @@
 import { rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
 import { isPinned, togglePin } from '@/lib/recents'
+import EnvSection from './EnvSection.vue'
 import RolloutSection from './RolloutSection.vue'
 import PodLogTail from './PodLogTail.vue'
 /**
@@ -61,6 +62,9 @@ const created = computed(() => (props.row.created ? Date.parse(props.row.created
 // Pods get a richer, structured view (containers, metrics, restart diagnosis).
 // The drawer is keyed by uid, so the kind is fixed for its lifetime.
 const isPod = isKind(props.kind, '', 'pods')
+// Kinds with a pod template: their environment is shown from the template.
+const hasTemplate = ['deployments', 'statefulsets', 'daemonsets', 'replicasets'].some((r) => isKind(props.kind, 'apps', r))
+  || isKind(props.kind, 'batch', 'jobs') || isKind(props.kind, 'batch', 'cronjobs')
 const pod = isPod
   ? usePodDetails(computed(() => props.cluster), computed(() => props.row.namespace ?? ''), computed(() => props.row.name), computed(() => props.row.rv))
   : null
@@ -309,6 +313,11 @@ const canDelete = computed(() => acts.value.includes('delete'))
       <RolloutSection
         v-if="kind.group === 'apps' && kind.resource === 'deployments' && row.namespace"
         :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv"
+      />
+
+      <EnvSection
+        v-if="(isPod || hasTemplate) && row.namespace" :pod="isPod" :kind="kind"
+        :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv" @navigate="emit('navigate', $event)"
       />
 
       <RelatedPods v-if="relatedMode" :cluster="cluster" :kind="kind" :row="row" :mode="relatedMode" @navigate="emit('navigate', $event)" />

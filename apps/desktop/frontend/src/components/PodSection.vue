@@ -212,20 +212,6 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
               <span class="block">limits:   cpu {{ c.limits.cpu ? cpu(c.limits.cpu) : '—' }} · mem {{ c.limits.memory ? bytes(c.limits.memory) : '—' }}</span>
             </span>
           </div>
-          <div v-if="(c.env ?? []).length || (c.envFrom ?? []).length" class="prop">
-            <button class="prop-k flex items-center gap-1 text-left hover:text-zinc-300" @click="toggle(`env:${c.name}`)">
-              {{ tr('Environment') }} <Icon name="chevron" :size="10" class="transition-transform" :class="open.has(`env:${c.name}`) && 'rotate-90'" />
-            </button>
-            <span class="prop-v">
-              <template v-if="!open.has(`env:${c.name}`)">{{ tr('{n} variáveis', { n: (c.env ?? []).length }) }}<template v-if="(c.envFrom ?? []).length"> + {{ c.envFrom.join(', ') }}</template></template>
-              <span v-else class="flex flex-col gap-1 font-mono text-[0.6875rem]">
-                <span v-for="e in c.env ?? []" :key="e.name" class="break-all select-text">
-                  <span class="text-zinc-300">{{ e.name }}</span>=<span v-if="e.from" class="text-sky-300/80">{{ e.from }}</span><span v-else class="text-zinc-400">{{ e.value }}</span>
-                </span>
-                <span v-for="f in c.envFrom ?? []" :key="f" class="text-sky-300/80">envFrom: {{ f }}</span>
-              </span>
-            </span>
-          </div>
           <div v-if="(c.mounts ?? []).length" class="prop">
             <span class="prop-k">{{ tr('Mounts') }}</span>
             <span class="prop-v flex flex-col gap-1.5">
