@@ -227,7 +227,7 @@ const columnDefs = computed<ColumnDef<Row, unknown>[]>(() => {
       cell: ({ getValue }) => age(-(getValue() as number), now.value) },
     { id: 'menu', enableSorting: false, enableHiding: false,
       header: () => h('button', {
-        class: 'grid h-6 w-6 place-items-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100', title: 'Colunas',
+        class: 'grid h-6 w-6 place-items-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100', title: tr('Colunas'),
         onClick: (e: MouseEvent) => { e.stopPropagation(); colMenu.value = { x: e.clientX - 200, y: e.clientY + 8 } },
       }, '⋮'),
       cell: ({ row }) => h('button', {
@@ -548,7 +548,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <button
       v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster)"
       class="absolute right-6 bottom-6 z-20 grid h-11 w-11 place-items-center rounded-full bg-sky-500 text-2xl leading-none text-white shadow-lg shadow-sky-900/50 transition hover:scale-105 hover:bg-sky-400"
-      :title="`Criar ${kind.kind}`" @click="emit('create')"
+      :title="tr('Criar {k}', { k: kind.kind })" @click="emit('create')"
     >+</button>
 
     <ContextMenu

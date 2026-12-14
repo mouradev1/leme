@@ -149,7 +149,7 @@ func waitRunning(ctx context.Context, kube kubernetes.Interface, name, image str
 		case corev1.PodRunning:
 			return nil
 		case corev1.PodFailed, corev1.PodSucceeded:
-			return fmt.Errorf("o pod auxiliar terminou (%s): %s", p.Status.Phase, p.Status.Message)
+			return fmt.Errorf(i18n.T("o pod auxiliar terminou (%s): %s", "the helper pod ended (%s): %s"), p.Status.Phase, p.Status.Message)
 		}
 		for _, cs := range p.Status.ContainerStatuses {
 			if w := cs.State.Waiting; w != nil {

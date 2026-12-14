@@ -663,4 +663,17 @@ export const en: Record<string, string> = {
   'Abrir {a}': 'Open {a}',
   'ocultar': 'hide',
   'mostrar': 'show',
+  // ---- Texts that were not translated
+  'A sessão do Rancher {a} expira em {n} h.': 'The Rancher {a} session expires in {n} h.',
+  'A sessão do Rancher {a} expira em {n} dias.': 'The Rancher {a} session expires in {n} days.',
+  'Conectado ao Rancher {a} como {u}: {b} cluster(s).': 'Connected to Rancher {a} as {u}: {b} cluster(s).',
+  '{a} drenado': '{a} drained',
+  '(anterior)': '(previous)',
+  'Porta do service': 'Service port',
+  'Porta do container': 'Container port',
+  'Conectando…': 'Connecting…',
+  'Iniciar': 'Start',
+  'de {a}': 'from {a}',
+  'Colunas': 'Columns',
+  'Criar {k}': 'Create {k}',
 }

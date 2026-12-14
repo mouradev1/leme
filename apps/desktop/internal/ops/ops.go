@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"leme/internal/platform/i18n"
 	"sync"
 	"time"
 
@@ -32,7 +33,7 @@ func Restart(ctx context.Context, s *cluster.Session, ref resources.Ref, ns, nam
 	switch ref.Group + "/" + ref.Resource {
 	case "apps/deployments", "apps/statefulsets", "apps/daemonsets":
 	default:
-		return fmt.Errorf("restart is not supported for %s", ref.Resource)
+		return fmt.Errorf(i18n.T("reiniciar não é suportado para %s", "restart is not supported for %s"), ref.Resource)
 	}
 	patch := fmt.Sprintf(`{"spec":{"template":{"metadata":{"annotations":{"kubectl.kubernetes.io/restartedAt":%q}}}}}`,
 		time.Now().Format(time.RFC3339))

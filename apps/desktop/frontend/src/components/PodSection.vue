@@ -217,7 +217,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : '')
             <span class="prop-v flex flex-col gap-1.5">
               <span v-for="m in c.mounts" :key="m.path + m.volume">
                 <span class="chip font-mono break-all">{{ m.path }}</span>
-                <span class="block text-zinc-500">de {{ m.volume }}{{ m.subPath ? ` (${m.subPath})` : '' }} {{ m.readOnly ? '(ro)' : '(rw)' }}</span>
+                <span class="block text-zinc-500">{{ tr('de {a}', { a: m.volume }) }}{{ m.subPath ? ` (${m.subPath})` : '' }} {{ m.readOnly ? '(ro)' : '(rw)' }}</span>
               </span>
             </span>
           </div>

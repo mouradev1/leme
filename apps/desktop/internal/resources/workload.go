@@ -61,7 +61,7 @@ func PodSelector(obj *unstructured.Unstructured) (labels.Selector, error) {
 		return nil, err
 	}
 	if sel.Empty() {
-		return nil, fmt.Errorf("%s %q tem seletor vazio", obj.GetKind(), obj.GetName())
+		return nil, fmt.Errorf(i18n.T("%s %q tem seletor vazio", "%s %q has an empty selector"), obj.GetKind(), obj.GetName())
 	}
 	return sel, nil
 }
