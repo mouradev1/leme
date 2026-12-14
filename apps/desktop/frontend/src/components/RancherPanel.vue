@@ -68,7 +68,7 @@ async function login(u: string) {
   msg.value = null
   try {
     const s = await store.login(u)
-    msg.value = { ok: true, text: `Conectado ao Rancher ${s.name}${s.user ? ` como ${s.user}` : ''}: ${s.clusters.length} cluster(s).` }
+    msg.value = { ok: true, text: s.user ? tr('Conectado ao Rancher {a} como {u}: {b} cluster(s).', { a: s.name, u: s.user, b: s.clusters.length }) : tr('Conectado ao Rancher {a}: {b} cluster(s).', { a: s.name, b: s.clusters.length }) }
     openList.value = u
   } catch (e) {
     const t = errMsg(e)

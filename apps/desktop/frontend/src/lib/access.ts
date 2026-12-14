@@ -80,6 +80,16 @@ function allowed(cluster: string, ch: Check): boolean {
   return a ? a.ok : true
 }
 
+/**
+ * Whether the user may create this kind here. Namespaced kinds are only
+ * checked for one namespace: with several (or all) selected, a user allowed in
+ * just some of them must still see the button.
+ */
+export function canCreate(cluster: string, k: resources.Ref & { namespaced: boolean }, ns: string): boolean {
+  if (!cluster || (k.namespaced && !ns)) return true
+  return allowed(cluster, c('create', k.group, k.resource, k.namespaced ? ns : ''))
+}
+
 /** The actions the user may run on this object, by the cluster's RBAC. */
 export function permitted(cluster: string, k: resources.Ref, ns: string, actions: RowAction[]): RowAction[] {
   if (!cluster) return actions

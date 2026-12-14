@@ -196,6 +196,15 @@ async function save(kind: SaveKind) {
   }
 }
 
+// Display switches shown as icon buttons; the tooltip says what each does.
+const toggles = computed(() => [
+  { icon: 'braces', on: pretty.value, flip: () => (pretty.value = !pretty.value), title: tr('JSON legível: linhas JSON viram nível, mensagem e campos') },
+  { icon: 'wrap', on: wrap.value, flip: () => (wrap.value = !wrap.value), title: wrap.value ? tr('Não quebrar linhas longas') : tr('Quebrar linhas longas') },
+  { icon: 'clock', on: timestamps.value, flip: () => (timestamps.value = !timestamps.value), title: timestamps.value ? tr('Ocultar horário') : tr('Mostrar horário') },
+  { icon: 'history', on: previous.value, flip: () => (previous.value = !previous.value), title: tr('Logs da execução anterior (antes do último reinício)') },
+  { icon: 'follow', on: follow.value, flip: () => (follow.value = !follow.value), title: follow.value ? tr('Parar de seguir o fim') : tr('Seguir o fim (rolar com linhas novas)') },
+] as const)
+
 const statusText = (s: string) => ({ idle: tr('parado'), streaming: tr('ao vivo'), ended: tr('encerrado'), error: tr('erro') } as Record<string, string>)[s] ?? s
 const savedErr = ref(false)
 </script>
@@ -218,22 +227,24 @@ const savedErr = ref(false)
       </select>
       <label :title="tr('Linhas iniciais por fonte')">{{ tr('últimas') }} <input v-model.number="tail" type="number" min="0" class="w-16 rounded bg-zinc-900 px-1" /></label>
       <button
-        class="rounded px-1.5 py-0.5" :class="onlyProblems ? 'bg-rose-500/20 text-rose-200' : 'hover:bg-zinc-800 hover:text-zinc-100'"
-        :title="tr('Mostrar só linhas de erro e aviso')" @click="onlyProblems = !onlyProblems"
-      >{{ tr('erros e avisos') }} <span class="tabular-nums" :class="problemCount ? 'text-rose-300' : 'text-zinc-600'">{{ problemCount }}</span></button>
-      <label :title="tr('Linhas JSON viram: nível, mensagem e campos')"><input v-model="pretty" type="checkbox" /> {{ tr('JSON legível') }}</label>
-      <label><input v-model="wrap" type="checkbox" /> {{ tr('quebrar linhas') }}</label>
-      <label><input v-model="timestamps" type="checkbox" /> {{ tr('horário') }}</label>
-      <label :title="tr('Logs da execução anterior (antes do último reinício)')"><input v-model="previous" type="checkbox" /> {{ tr('anterior') }}</label>
-      <label><input v-model="follow" type="checkbox" /> {{ tr('seguir') }}</label>
+        class="flex items-center gap-1 rounded px-1 py-0.5" :class="onlyProblems ? 'bg-rose-500/20 text-rose-200' : 'hover:bg-zinc-800 hover:text-zinc-100'"
+        :title="onlyProblems ? tr('Mostrar todas as linhas') : tr('Mostrar só linhas de erro e aviso')" :aria-pressed="onlyProblems" @click="onlyProblems = !onlyProblems"
+      ><Icon name="warning" :size="14" /><span class="tabular-nums" :class="problemCount ? 'text-rose-300' : 'text-zinc-600'">{{ problemCount }}</span></button>
+      <div class="flex items-center gap-0.5">
+        <button
+          v-for="t in toggles" :key="t.icon"
+          class="flex items-center rounded p-1" :class="t.on ? 'bg-sky-600/20 text-sky-300' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'"
+          :title="t.title" :aria-pressed="t.on" @click="t.flip()"
+        ><Icon :name="t.icon" :size="14" /></button>
+      </div>
       <span v-if="note" class="text-amber-300/90">{{ note }}</span>
       <span v-if="saved" class="max-w-96 truncate select-text" :class="savedErr ? 'text-rose-400' : 'text-emerald-400/90'" :title="saved">{{ saved }}</span>
       <span class="ml-auto">{{ tr('{n} linhas', { n: visible.length }) }} · {{ statusText(status) }}</span>
       <button
-        class="flex items-center gap-1 rounded px-1.5 py-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
-        :disabled="saving" :title="tr('Baixar logs')"
+        class="flex items-center rounded p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:animate-pulse disabled:opacity-50"
+        :disabled="saving" :title="saving ? tr('Baixando…') : tr('Baixar logs')"
         @click="saveMenu = { x: $event.clientX, y: $event.clientY }"
-      ><Icon name="download" :size="13" />{{ saving ? 'Baixando…' : 'Baixar' }}</button>
+      ><Icon name="download" :size="14" /></button>
       <span v-if="error" class="truncate text-rose-400" :title="error">{{ error }}</span>
     </div>
     <div ref="scrollEl" class="min-h-0 flex-1 overflow-auto font-mono text-[0.75rem] leading-[1.125rem]" @scroll.passive="onScroll">

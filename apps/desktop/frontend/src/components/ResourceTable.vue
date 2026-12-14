@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rowActions } from '@/lib/access'
+import { canCreate, rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
 import { isReadOnly } from '@/lib/guard'
 import { addRecent } from '@/lib/recents'
@@ -24,6 +24,7 @@ import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
 import { useMetrics } from '@/composables/useMetrics'
 import { useColumnWidths } from '@/composables/useColumnWidths'
+import { useNow } from '@/composables/useNow'
 import { useClusters } from '@/stores/clusters'
 import type { Column, NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
 import { age, bytes, cell as fmt, cpu } from '@/lib/format'
@@ -65,9 +66,16 @@ const metricsScope = computed<'pods' | 'nodes' | null>(() => (isPods.value ? 'po
 const { usage, available: metricsOk } = useMetrics(toRef(props, 'cluster'), metricsScope, queryNs)
 const usageOf = (r: Row) => usage.value.get(`${r.namespace ?? ''}/${r.name}`)
 
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
-onBeforeUnmount(() => clearInterval(tick))
+// Youngest row, recomputed only when rows change (not on every tick).
+const youngest = computed(() => {
+  let y = 0
+  for (const r of rows.value) {
+    const t = r.created ? Date.parse(r.created) : 0
+    if (t > y) y = t
+  }
+  return y
+})
+const now = useNow(() => youngest.value)
 
 // ---- filtering -------------------------------------------------------------
 const matcher = computed(() => makeMatcher(search.value, caseSensitive.value, regex.value))
@@ -219,7 +227,7 @@ const columnDefs = computed<ColumnDef<Row, unknown>[]>(() => {
       cell: ({ getValue }) => age(-(getValue() as number), now.value) },
     { id: 'menu', enableSorting: false, enableHiding: false,
       header: () => h('button', {
-        class: 'grid h-6 w-6 place-items-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100', title: 'Colunas',
+        class: 'grid h-6 w-6 place-items-center rounded text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100', title: tr('Colunas'),
         onClick: (e: MouseEvent) => { e.stopPropagation(); colMenu.value = { x: e.clientX - 200, y: e.clientY + 8 } },
       }, '⋮'),
       cell: ({ row }) => h('button', {
@@ -538,9 +546,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     />
 
     <button
-      v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster)"
+      v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster) && canCreate(cluster, kind, queryNs)"
       class="absolute right-6 bottom-6 z-20 grid h-11 w-11 place-items-center rounded-full bg-sky-500 text-2xl leading-none text-white shadow-lg shadow-sky-900/50 transition hover:scale-105 hover:bg-sky-400"
-      :title="`Criar ${kind.kind}`" @click="emit('create')"
+      :title="tr('Criar {k}', { k: kind.kind })" @click="emit('create')"
     >+</button>
 
     <ContextMenu

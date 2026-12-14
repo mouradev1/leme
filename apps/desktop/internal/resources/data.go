@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"leme/internal/platform/i18n"
 	"sort"
 	"unicode/utf8"
 
@@ -49,7 +50,7 @@ func GetData(ctx context.Context, s *cluster.Session, resource, ns, name string)
 		}
 		out.ResourceVersion = sec.ResourceVersion
 	default:
-		return out, fmt.Errorf("data editing not supported for %s", resource)
+		return out, fmt.Errorf(i18n.T("edição de dados não suportada para %s", "data editing not supported for %s"), resource)
 	}
 	sort.Strings(out.Binary)
 	return out, nil
@@ -94,5 +95,5 @@ func SetData(ctx context.Context, s *cluster.Session, resource, ns, name string,
 		}
 		return out.ResourceVersion, nil
 	}
-	return "", fmt.Errorf("data editing not supported for %s", resource)
+	return "", fmt.Errorf(i18n.T("edição de dados não suportada para %s", "data editing not supported for %s"), resource)
 }

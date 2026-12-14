@@ -683,7 +683,7 @@ async function onAction(action: RowAction, row: Row, kind?: resources.Kind) {
       confirm(tr('Drain do node {a}? Todos os pods serão removidos (respeitando PDBs).', { a: row.name }), async () => {
         const id = newId()
         const off = on<{ type: string; message: string }>(`drain:${id}`, (ev) => {
-          flash(ev.type === 'done' ? `${row.name} drenado` : ev.message)
+          flash(ev.type === 'done' ? tr('{a} drenado', { a: row.name }) : ev.message)
           if (ev.type !== 'progress') { off(); void Unsubscribe(id) }
         })
         await Drain(id, c, row.name, { force: false, deleteEmptyDirData: true, gracePeriodSeconds: -1, timeoutSeconds: 0, disableEviction: false })
@@ -703,7 +703,7 @@ function onContainer(action: ContainerAction, container: string, row: Row) {
     openTab({ id: newId(), type: 'shell', title: `${row.name}/${container}`, target: { namespace: ns, pod: row.name, container, command: [] } })
   } else {
     openTab({
-      id: newId(), type: 'logs', title: `${row.name}/${container}${action === 'previous' ? ' (anterior)' : ''}`,
+      id: newId(), type: 'logs', title: `${row.name}/${container}${action === 'previous' ? ` ${tr('(anterior)')}` : ''}`,
       namespace: ns, targets: [{ pod: row.name, container }], previous: action === 'previous',
     })
   }

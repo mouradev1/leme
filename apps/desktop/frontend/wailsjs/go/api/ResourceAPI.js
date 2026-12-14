@@ -46,6 +46,10 @@ export function PodDetails(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['PodDetails'](arg1, arg2, arg3);
 }
 
+export function PodEnv(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['PodEnv'](arg1, arg2, arg3);
+}
+
 export function PodSelector(arg1, arg2, arg3, arg4) {
   return window['go']['api']['ResourceAPI']['PodSelector'](arg1, arg2, arg3, arg4);
 }
@@ -78,6 +82,10 @@ export function Search(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['Search'](arg1, arg2, arg3);
 }
 
+export function ServiceEndpoints(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['ServiceEndpoints'](arg1, arg2, arg3);
+}
+
 export function SetData(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['api']['ResourceAPI']['SetData'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
@@ -96,6 +104,10 @@ export function TriggerCronJob(arg1, arg2, arg3) {
 
 export function UploadToPod(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['UploadToPod'](arg1, arg2, arg3);
+}
+
+export function WorkloadEnv(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['ResourceAPI']['WorkloadEnv'](arg1, arg2, arg3, arg4);
 }
 
 export function WorkloadPods(arg1, arg2, arg3, arg4) {

@@ -64,8 +64,6 @@ type Container struct {
 	RestartCount    int32        `json:"restartCount"`
 	LastTermination *Termination `json:"lastTermination"`
 	Ports           []Port       `json:"ports"`
-	Env             []EnvVar     `json:"env"`
-	EnvFrom         []string     `json:"envFrom"`
 	Mounts          []Mount      `json:"mounts"`
 	Liveness        *Probe       `json:"liveness"`
 	Readiness       *Probe       `json:"readiness"`
@@ -88,12 +86,6 @@ type Port struct {
 	Name          string `json:"name"`
 	ContainerPort int32  `json:"containerPort"`
 	Protocol      string `json:"protocol"`
-}
-
-type EnvVar struct {
-	Name  string `json:"name"`
-	Value string `json:"value"`
-	From  string `json:"from"` // "secret db/password", "configMap app/url", "field metadata.name"
 }
 
 type Mount struct {
@@ -119,8 +111,8 @@ type Resources struct {
 	MemoryBytes int64 `json:"memory"`
 }
 
-// Get loads the pod and its events and builds Details. Secret values are never
-// resolved: env vars from secrets only show the reference.
+// Get loads the pod and its events and builds Details. The environment is
+// served separately (see Env), with ConfigMap values resolved.
 func Get(ctx context.Context, kube kubernetes.Interface, ns, name string) (Details, error) {
 	p, err := kube.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
@@ -201,38 +193,10 @@ func container(c corev1.Container, s corev1.ContainerStatus, init bool) Containe
 	for _, p := range c.Ports {
 		out.Ports = append(out.Ports, Port{Name: p.Name, ContainerPort: p.ContainerPort, Protocol: string(p.Protocol)})
 	}
-	for _, e := range c.Env {
-		out.Env = append(out.Env, envVar(e))
-	}
-	for _, e := range c.EnvFrom {
-		switch {
-		case e.ConfigMapRef != nil:
-			out.EnvFrom = append(out.EnvFrom, "configMap "+e.ConfigMapRef.Name)
-		case e.SecretRef != nil:
-			out.EnvFrom = append(out.EnvFrom, "secret "+e.SecretRef.Name)
-		}
-	}
 	for _, m := range c.VolumeMounts {
 		out.Mounts = append(out.Mounts, Mount{Path: m.MountPath, Volume: m.Name, ReadOnly: m.ReadOnly, SubPath: m.SubPath})
 	}
 	return out
-}
-
-func envVar(e corev1.EnvVar) EnvVar {
-	v := EnvVar{Name: e.Name, Value: e.Value}
-	if f := e.ValueFrom; f != nil {
-		switch {
-		case f.SecretKeyRef != nil:
-			v.From = fmt.Sprintf("secret %s/%s", f.SecretKeyRef.Name, f.SecretKeyRef.Key)
-		case f.ConfigMapKeyRef != nil:
-			v.From = fmt.Sprintf("configMap %s/%s", f.ConfigMapKeyRef.Name, f.ConfigMapKeyRef.Key)
-		case f.FieldRef != nil:
-			v.From = "field " + f.FieldRef.FieldPath
-		case f.ResourceFieldRef != nil:
-			v.From = "resource " + f.ResourceFieldRef.Resource
-		}
-	}
-	return v
 }
 
 func probe(p *corev1.Probe) *Probe {

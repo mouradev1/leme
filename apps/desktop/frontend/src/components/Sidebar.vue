@@ -114,7 +114,7 @@ const rancherBanner = computed(() => {
   const ms = expiresIn.value
   if (r.state === 'ok' && ms !== null && ms < 3 * 86400_000) {
     const h = Math.max(1, Math.round(ms / 3600_000))
-    return { tone: 'soon', text: `A sessão do Rancher ${r.name} expira em ${h < 48 ? `${h} h` : `${Math.round(h / 24)} dias`}.`, url: r.url }
+    return { tone: 'soon', text: h < 48 ? tr('A sessão do Rancher {a} expira em {n} h.', { a: r.name, n: h }) : tr('A sessão do Rancher {a} expira em {n} dias.', { a: r.name, n: Math.round(h / 24) }), url: r.url }
   }
   return null
 })

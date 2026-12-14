@@ -475,22 +475,6 @@ export namespace pods {
 	        this.subPath = source["subPath"];
 	    }
 	}
-	export class EnvVar {
-	    name: string;
-	    value: string;
-	    from: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new EnvVar(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.value = source["value"];
-	        this.from = source["from"];
-	    }
-	}
 	export class Port {
 	    name: string;
 	    containerPort: number;
@@ -544,8 +528,6 @@ export namespace pods {
 	    restartCount: number;
 	    lastTermination?: Termination;
 	    ports: Port[];
-	    env: EnvVar[];
-	    envFrom: string[];
 	    mounts: Mount[];
 	    liveness?: Probe;
 	    readiness?: Probe;
@@ -571,14 +553,78 @@ export namespace pods {
 	        this.restartCount = source["restartCount"];
 	        this.lastTermination = this.convertValues(source["lastTermination"], Termination);
 	        this.ports = this.convertValues(source["ports"], Port);
-	        this.env = this.convertValues(source["env"], EnvVar);
-	        this.envFrom = source["envFrom"];
 	        this.mounts = this.convertValues(source["mounts"], Mount);
 	        this.liveness = this.convertValues(source["liveness"], Probe);
 	        this.readiness = this.convertValues(source["readiness"], Probe);
 	        this.startup = this.convertValues(source["startup"], Probe);
 	        this.requests = this.convertValues(source["requests"], Resources);
 	        this.limits = this.convertValues(source["limits"], Resources);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class EnvRow {
+	    name: string;
+	    value: string;
+	    kind: string;
+	    source: string;
+	    sourceName: string;
+	    key: string;
+	    secret: boolean;
+	    missing: boolean;
+	    overridden: boolean;
+	    fromEnv: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new EnvRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.value = source["value"];
+	        this.kind = source["kind"];
+	        this.source = source["source"];
+	        this.sourceName = source["sourceName"];
+	        this.key = source["key"];
+	        this.secret = source["secret"];
+	        this.missing = source["missing"];
+	        this.overridden = source["overridden"];
+	        this.fromEnv = source["fromEnv"];
+	    }
+	}
+	export class ContainerEnv {
+	    container: string;
+	    init: boolean;
+	    vars: EnvRow[];
+	    notes: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ContainerEnv(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.container = source["container"];
+	        this.init = source["init"];
+	        this.vars = this.convertValues(source["vars"], EnvRow);
+	        this.notes = source["notes"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -859,6 +905,28 @@ export namespace resources {
 	        this.warnings = source["warnings"];
 	    }
 	}
+	export class Endpoint {
+	    address: string;
+	    ready: boolean;
+	    terminating: boolean;
+	    pod: string;
+	    node: string;
+	    ports: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Endpoint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.address = source["address"];
+	        this.ready = source["ready"];
+	        this.terminating = source["terminating"];
+	        this.pod = source["pod"];
+	        this.node = source["node"];
+	        this.ports = source["ports"];
+	    }
+	}
 	export class Kind {
 	    group: string;
 	    version: string;
@@ -965,6 +1033,67 @@ export namespace resources {
 	        this.name = source["name"];
 	    }
 	}
+	export class ServicePort {
+	    name: string;
+	    port: number;
+	    targetPort: string;
+	    nodePort: number;
+	    protocol: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ServicePort(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.port = source["port"];
+	        this.targetPort = source["targetPort"];
+	        this.nodePort = source["nodePort"];
+	        this.protocol = source["protocol"];
+	    }
+	}
+	export class ServiceEndpoints {
+	    type: string;
+	    clusterIP: string;
+	    external: string[];
+	    selector: Record<string, string>;
+	    ports: ServicePort[];
+	    endpoints: Endpoint[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ServiceEndpoints(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.type = source["type"];
+	        this.clusterIP = source["clusterIP"];
+	        this.external = source["external"];
+	        this.selector = source["selector"];
+	        this.ports = this.convertValues(source["ports"], ServicePort);
+	        this.endpoints = this.convertValues(source["endpoints"], Endpoint);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class WorkloadPods {
 	    targets: PodContainer[];
 	    pods: number;

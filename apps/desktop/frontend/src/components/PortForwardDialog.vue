@@ -80,7 +80,7 @@ async function start() {
 
       <div class="space-y-4 px-5 py-4 text-xs">
         <div>
-          <div class="mb-1.5 text-zinc-400">Porta {{ target.kind === 'service' ? tr('do service') : tr('do container') }}</div>
+          <div class="mb-1.5 text-zinc-400">{{ target.kind === 'service' ? tr('Porta do service') : tr('Porta do container') }}</div>
           <p v-if="loading" class="text-zinc-500">{{ tr('carregando portas…') }}</p>
           <div v-else class="space-y-1">
             <label v-for="o in options" :key="o.port" class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-800">
@@ -118,7 +118,7 @@ async function start() {
       <div class="flex justify-end gap-2 border-t border-zinc-800 px-5 py-3">
         <button class="rounded-md bg-zinc-800 px-3 py-1.5 text-xs hover:bg-zinc-700" @click="emit('close')">{{ tr('Cancelar') }}</button>
         <button class="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50" :disabled="!valid || busy" @click="start">
-          {{ busy ? 'Conectando…' : 'Iniciar' }}
+          {{ busy ? tr('Conectando…') : tr('Iniciar') }}
         </button>
       </div>
     </div>

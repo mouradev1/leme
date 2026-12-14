@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { tr } from '@/lib/i18n'
+import { usePolling } from '@/lib/visibility'
 import { isReadOnly } from '@/lib/guard'
 /** Helm releases: list, history, values, rollback, uninstall. */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { History, ListReleases, Rollback, Uninstall, Values } from '../../wailsjs/go/api/HelmAPI'
 import type { helm } from '../../wailsjs/go/models'
@@ -47,8 +48,7 @@ async function load() {
   }
 }
 watch([() => props.cluster, ns], load, { immediate: true })
-const timer = setInterval(load, 30_000) // releases change rarely; no watch API for them
-onBeforeUnmount(() => clearInterval(timer))
+usePolling(load, 30_000) // releases change rarely; no watch API for them
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
