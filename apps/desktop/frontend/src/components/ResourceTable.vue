@@ -24,6 +24,7 @@ import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
 import { useMetrics } from '@/composables/useMetrics'
 import { useColumnWidths } from '@/composables/useColumnWidths'
+import { useNow } from '@/composables/useNow'
 import { useClusters } from '@/stores/clusters'
 import type { Column, NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
 import { age, bytes, cell as fmt, cpu } from '@/lib/format'
@@ -65,9 +66,16 @@ const metricsScope = computed<'pods' | 'nodes' | null>(() => (isPods.value ? 'po
 const { usage, available: metricsOk } = useMetrics(toRef(props, 'cluster'), metricsScope, queryNs)
 const usageOf = (r: Row) => usage.value.get(`${r.namespace ?? ''}/${r.name}`)
 
-const now = ref(Date.now())
-const tick = setInterval(() => (now.value = Date.now()), 1000)
-onBeforeUnmount(() => clearInterval(tick))
+// Youngest row, recomputed only when rows change (not on every tick).
+const youngest = computed(() => {
+  let y = 0
+  for (const r of rows.value) {
+    const t = r.created ? Date.parse(r.created) : 0
+    if (t > y) y = t
+  }
+  return y
+})
+const now = useNow(() => youngest.value)
 
 // ---- filtering -------------------------------------------------------------
 const matcher = computed(() => makeMatcher(search.value, caseSensitive.value, regex.value))

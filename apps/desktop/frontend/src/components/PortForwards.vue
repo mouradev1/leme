@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useNow } from '@/composables/useNow'
 /** Active port-forwards across all clusters. */
 import { tr } from '@/lib/i18n'
-import { onBeforeUnmount, ref } from 'vue'
 import { BrowserOpenURL, ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import { Start, Stop } from '../../wailsjs/go/api/PortForwardAPI'
 import { portforward } from '../../wailsjs/go/models'
@@ -11,9 +11,7 @@ import { age } from '@/lib/format'
 import Icon from './Icon.vue'
 
 const emit = defineEmits<{ toast: [msg: string] }>()
-const now = ref(Date.now())
-const t = setInterval(() => (now.value = Date.now()), 1000)
-onBeforeUnmount(() => clearInterval(t))
+const now = useNow(() => Math.max(0, ...forwards.value.map((f) => Date.parse(f.started) || 0)))
 
 async function restart(f: portforward.Forward) {
   try {

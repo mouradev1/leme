@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNow } from '@/composables/useNow'
 import { rowActions } from '@/lib/access'
 import { tr } from '@/lib/i18n'
 import { isPinned, togglePin } from '@/lib/recents'
@@ -47,9 +48,7 @@ const emit = defineEmits<{
   container: [action: ContainerAction, container: string, row: Row]
 }>()
 
-const now = ref(Date.now())
-const t = setInterval(() => (now.value = Date.now()), 1000)
-onBeforeUnmount(() => clearInterval(t))
+const now = useNow(() => created.value)
 
 const extraProps = computed(() =>
   props.columns
