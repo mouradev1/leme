@@ -927,6 +927,113 @@ export namespace resources {
 	        this.ports = source["ports"];
 	    }
 	}
+	export class IngressBackend {
+	    service?: string;
+	    port?: string;
+	    resource?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new IngressBackend(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.service = source["service"];
+	        this.port = source["port"];
+	        this.resource = source["resource"];
+	    }
+	}
+	export class IngressRule {
+	    host: string;
+	    path: string;
+	    pathType: string;
+	    tls: boolean;
+	    backend: IngressBackend;
+	
+	    static createFrom(source: any = {}) {
+	        return new IngressRule(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.path = source["path"];
+	        this.pathType = source["pathType"];
+	        this.tls = source["tls"];
+	        this.backend = this.convertValues(source["backend"], IngressBackend);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class IngressTLS {
+	    hosts: string[];
+	    secret: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new IngressTLS(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hosts = source["hosts"];
+	        this.secret = source["secret"];
+	    }
+	}
+	export class IngressRules {
+	    class: string;
+	    addresses: string[];
+	    rules: IngressRule[];
+	    tls: IngressTLS[];
+	    defaultBackend?: IngressBackend;
+	
+	    static createFrom(source: any = {}) {
+	        return new IngressRules(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.class = source["class"];
+	        this.addresses = source["addresses"];
+	        this.rules = this.convertValues(source["rules"], IngressRule);
+	        this.tls = this.convertValues(source["tls"], IngressTLS);
+	        this.defaultBackend = this.convertValues(source["defaultBackend"], IngressBackend);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class Kind {
 	    group: string;
 	    version: string;

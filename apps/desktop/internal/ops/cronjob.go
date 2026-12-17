@@ -36,7 +36,7 @@ func TriggerCronJob(ctx context.Context, s *cluster.Session, ns, name string) (s
 		},
 		Spec: cj.Spec.JobTemplate.Spec,
 	}
-	out, err := s.Kube.BatchV1().Jobs(ns).Create(ctx, job, metav1.CreateOptions{FieldManager: resources.FieldManager})
+	out, err := s.Kube.BatchV1().Jobs(ns).Create(ctx, job, metav1.CreateOptions{FieldManager: resources.ActionFieldManager})
 	if err != nil {
 		return "", err
 	}
@@ -58,6 +58,6 @@ func manualJobName(cron string, now time.Time) string {
 func SuspendCronJob(ctx context.Context, s *cluster.Session, ns, name string, suspend bool) error {
 	patch := fmt.Sprintf(`{"spec":{"suspend":%t}}`, suspend)
 	_, err := s.Kube.BatchV1().CronJobs(ns).
-		Patch(ctx, name, types.MergePatchType, []byte(patch), metav1.PatchOptions{FieldManager: resources.FieldManager})
+		Patch(ctx, name, types.MergePatchType, []byte(patch), metav1.PatchOptions{FieldManager: resources.ActionFieldManager})
 	return err
 }

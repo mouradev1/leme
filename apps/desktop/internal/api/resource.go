@@ -367,3 +367,14 @@ func (a *ResourceAPI) ServiceEndpoints(cluster, namespace, name string) (resourc
 	defer cancel()
 	return resources.EndpointsOf(ctx, s.Kube, namespace, name)
 }
+
+// IngressRules returns an Ingress as host + path rows with their backends.
+func (a *ResourceAPI) IngressRules(cluster, namespace, name string) (resources.IngressRules, error) {
+	s, err := a.d.session(cluster)
+	if err != nil {
+		return resources.IngressRules{}, err
+	}
+	ctx, cancel := reqCtx(s)
+	defer cancel()
+	return resources.IngressRulesOf(ctx, s.Kube, namespace, name)
+}

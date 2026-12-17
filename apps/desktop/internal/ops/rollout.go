@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"leme/internal/platform/i18n"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,8 @@ import (
 	"sigs.k8s.io/yaml"
 
 	"leme/internal/cluster"
+	"leme/internal/platform/i18n"
+	"leme/internal/resources"
 )
 
 const revisionAnno = "deployment.kubernetes.io/revision"
@@ -173,9 +174,9 @@ func RolloutUndo(ctx context.Context, s *cluster.Session, ns, name string, revis
 	} else {
 		delete(d.Annotations, changeCauseAnno)
 	}
-	if _, err := s.Kube.AppsV1().Deployments(ns).Update(ctx, d, metav1.UpdateOptions{FieldManager: "leme"}); err != nil {
+	if _, err := s.Kube.AppsV1().Deployments(ns).Update(ctx, d, metav1.UpdateOptions{FieldManager: resources.ActionFieldManager}); err != nil {
 		if strings.Contains(err.Error(), "the object has been modified") {
-			return 0, errors.New(i18n.T(i18n.T("o deployment mudou enquanto voltava a versão: tente de novo", "the deployment changed during the rollback: try again"), "the deployment changed during the rollback: try again"))
+			return 0, errors.New(i18n.T("o deployment mudou enquanto voltava a versão: tente de novo", "the deployment changed during the rollback: try again"))
 		}
 		return 0, err
 	}

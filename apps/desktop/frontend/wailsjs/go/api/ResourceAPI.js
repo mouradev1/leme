@@ -38,6 +38,10 @@ export function GetYAML(arg1, arg2, arg3, arg4) {
   return window['go']['api']['ResourceAPI']['GetYAML'](arg1, arg2, arg3, arg4);
 }
 
+export function IngressRules(arg1, arg2, arg3) {
+  return window['go']['api']['ResourceAPI']['IngressRules'](arg1, arg2, arg3);
+}
+
 export function PodContainers(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['PodContainers'](arg1, arg2, arg3);
 }
