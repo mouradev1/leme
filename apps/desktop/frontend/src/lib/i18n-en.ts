@@ -700,4 +700,13 @@ export const en: Record<string, string> = {
   'com erro ({n})': 'with errors ({n})',
   'todos ({n})': 'all ({n})',
   'Selecionar todos': 'Select all',
+  // ---- Ingress rules
+  'Regras': 'Rules',
+  'Host com TLS (https)': 'Host with TLS (https)',
+  'Abrir {a} no navegador': 'Open {a} in the browser',
+  'Qualquer host': 'Any host',
+  'Abrir o service {a}': 'Open service {a}',
+  'Sem regras de host/path.': 'No host/path rules.',
+  'Backend padrão': 'Default backend',
+  'todos os hosts': 'all hosts',
 }

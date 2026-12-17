@@ -24,6 +24,8 @@ export function GetData(arg1:string,arg2:string,arg3:string,arg4:string):Promise
 
 export function GetYAML(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):Promise<string>;
 
+export function IngressRules(arg1:string,arg2:string,arg3:string):Promise<resources.IngressRules>;
+
 export function PodContainers(arg1:string,arg2:string,arg3:string):Promise<api.PodContainers>;
 
 export function PodDetails(arg1:string,arg2:string,arg3:string):Promise<pods.Details>;

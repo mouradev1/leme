@@ -5,6 +5,7 @@ import { tr } from '@/lib/i18n'
 import { isPinned, togglePin } from '@/lib/recents'
 import EnvSection from './EnvSection.vue'
 import ServiceEndpoints from './ServiceEndpoints.vue'
+import IngressRules from './IngressRules.vue'
 import RolloutSection from './RolloutSection.vue'
 import PodLogTail from './PodLogTail.vue'
 /**
@@ -317,6 +318,11 @@ const canDelete = computed(() => acts.value.includes('delete'))
 
       <ServiceEndpoints
         v-if="isKind(kind, '', 'services') && row.namespace"
+        :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv" @navigate="emit('navigate', $event)"
+      />
+
+      <IngressRules
+        v-if="isKind(kind, 'networking.k8s.io', 'ingresses') && row.namespace"
         :cluster="cluster" :namespace="row.namespace" :name="row.name" :rv="row.rv" @navigate="emit('navigate', $event)"
       />
 

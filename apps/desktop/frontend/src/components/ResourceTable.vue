@@ -25,6 +25,8 @@ import { useResourceWatch } from '@/composables/useResourceWatch'
 import { useMetrics } from '@/composables/useMetrics'
 import { useColumnWidths } from '@/composables/useColumnWidths'
 import { useNow } from '@/composables/useNow'
+import { hostsOf, hostURL } from '@/lib/ingress'
+import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
 import { useClusters } from '@/stores/clusters'
 import type { Column, NavigateTarget, Row, RowAction, ContainerAction } from '@/lib/types'
 import { age, bytes, cell as fmt, cpu } from '@/lib/format'
@@ -54,6 +56,7 @@ const caseSensitive = ref(false)
 const regex = ref(false)
 
 const isPods = computed(() => isKind(props.kind, '', 'pods'))
+const isIngresses = computed(() => isKind(props.kind, 'networking.k8s.io', 'ingresses'))
 const isNodes = computed(() => isKind(props.kind, '', 'nodes'))
 
 // One namespace -> server-side filter. Several -> watch all, filter here.
@@ -185,6 +188,20 @@ function serverCol(c: Column, i: number): ColumnDef<Row, unknown> {
   if (isPods.value && c.name === 'Node') {
     return { id, header: c.name, accessorFn, sortingFn: smartSort,
       cell: ({ getValue }) => { const v = fmt(getValue()); return v && v !== '<none>' ? link(v, () => openPeek({ kind: 'Node', search: v }), tr('Ver detalhes do node {a}', { a: v })) : '' } }
+  }
+  if (isIngresses.value && c.name === 'Hosts') {
+    // Each host opens in the browser; https when the Ingress serves 443.
+    const iPorts = columns.value.findIndex((x) => x.name === 'Ports')
+    return { id, header: c.name, accessorFn, sortingFn: smartSort,
+      cell: ({ row }) => {
+        const tls = iPorts >= 0 && /\b443\b/.test(fmt(row.original.cells[iPorts]))
+        const hosts = hostsOf(fmt(row.original.cells[i]))
+        if (!hosts.length) return fmt(row.original.cells[i])
+        return h('span', { class: 'flex min-w-0 gap-x-2 truncate' }, hosts.map((host) => {
+          const url = hostURL(host, '/', tls)
+          return url ? link(host, () => BrowserOpenURL(url), tr('Abrir {a} no navegador', { a: url })) : h('span', host)
+        }))
+      } }
   }
   return { id, header: c.name, accessorFn, sortingFn: smartSort, cell: ({ getValue }) => fmt(getValue()) }
 }
