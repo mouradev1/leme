@@ -21,7 +21,14 @@ import (
 	"leme/internal/cluster"
 )
 
-const FieldManager = "leme"
+// Field managers recorded in metadata.managedFields. They are kubectl's own,
+// so a change made in Leme looks in the cluster like one made with kubectl.
+const (
+	FieldManager       = "kubectl-edit"   // YAML editor and ConfigMap/Secret data
+	CreateFieldManager = "kubectl-create" // new objects from the editor
+	ActionFieldManager = "kubectl"        // scale, restart, rollback, suspend...
+	legacyFieldManager = "leme"           // written by Leme before 0.6.2
+)
 
 // GetYAML fetches the full object on demand (only when the editor opens).
 func GetYAML(ctx context.Context, s *cluster.Session, ref Ref, ns, name string) (string, error) {
@@ -114,7 +121,7 @@ func applyOne(ctx context.Context, s *cluster.Session, obj *unstructured.Unstruc
 	switch {
 	case apierrors.IsNotFound(err):
 		obj.SetResourceVersion("")
-		out, err = ri.Create(ctx, obj, metav1.CreateOptions{FieldManager: FieldManager, FieldValidation: "Strict", DryRun: dryRun})
+		out, err = ri.Create(ctx, obj, metav1.CreateOptions{FieldManager: CreateFieldManager, FieldValidation: "Strict", DryRun: dryRun})
 	case err != nil:
 		return "", nil, err
 	default:
@@ -139,9 +146,10 @@ func applyOne(ctx context.Context, s *cluster.Session, obj *unstructured.Unstruc
 }
 
 // externalManagers lists field managers that look like deploy tools, i.e.
-// not Kubernetes' own controllers, kubectl, or Leme itself.
+// not Kubernetes' own controllers, kubectl (which Leme also writes as), or
+// older Leme versions.
 func externalManagers(obj *unstructured.Unstructured) []string {
-	internal := []string{"kube-controller-manager", "kube-scheduler", "kubelet", "kube-apiserver", "kubectl", FieldManager}
+	internal := []string{"kube-controller-manager", "kube-scheduler", "kubelet", "kube-apiserver", "kubectl", legacyFieldManager}
 	seen := map[string]bool{}
 	var out []string
 	for _, mf := range obj.GetManagedFields() {

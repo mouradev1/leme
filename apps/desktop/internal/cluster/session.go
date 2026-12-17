@@ -59,7 +59,7 @@ func newSession(ctx context.Context, name string, cc clientcmd.ClientConfig, onU
 	}
 	// Defaults (5 QPS / 10 burst) throttle a UI that opens many views at once.
 	cfg.QPS, cfg.Burst = 50, 100
-	cfg.UserAgent = "leme"
+	cfg.UserAgent = "kubectl" // same identity as kubectl in audit logs and managedFields
 
 	hc, err := rest.HTTPClientFor(cfg)
 	if err != nil {
