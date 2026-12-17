@@ -689,4 +689,15 @@ export const en: Record<string, string> = {
   'de {a}': 'from {a}',
   'Colunas': 'Columns',
   'Criar {k}': 'Create {k}',
+  // ---- Bulk delete in pod lists
+  ' do node {a}': ' from node {a}',
+  'Excluir {n} pod(s){w}?': 'Delete {n} pod(s){w}?',
+  '{a} excluído(s), {b} falha(s): {c}': '{a} deleted, {b} failed: {c}',
+  'Limpar': 'Clear',
+  'Excluir {n}': 'Delete {n}',
+  'Selecionar:': 'Select:',
+  'concluídos ({n})': 'completed ({n})',
+  'com erro ({n})': 'with errors ({n})',
+  'todos ({n})': 'all ({n})',
+  'Selecionar todos': 'Select all',
 }

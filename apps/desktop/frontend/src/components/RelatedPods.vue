@@ -3,16 +3,21 @@
  * Live list of the pods behind an object: a workload's or Service's pods (by
  * its selector) or the pods scheduled on a Node (spec.nodeName). One small
  * filtered watch, only while the panel is open.
+ *
+ * Pods can be selected (one by one, all, or all Completed / with errors) and
+ * deleted together, with the usual confirmation (cluster name in production).
  */
 import { tr } from '@/lib/i18n'
-import { computed, ref, watch } from 'vue'
-import { PodSelector } from '../../wailsjs/go/api/ResourceAPI'
+import { computed, inject, ref, watch } from 'vue'
+import { Delete, PodSelector } from '../../wailsjs/go/api/ResourceAPI'
 import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
 import { errMsg } from '@/lib/bridge'
 import { cell } from '@/lib/format'
 import { statusTone, toneClass } from '@/lib/status'
 import type { NavigateTarget, Row } from '@/lib/types'
+import { confirmKey, toastKey } from '@/lib/confirm'
+import { isReadOnly } from '@/lib/guard'
 
 const props = defineProps<{ cluster: string; kind: resources.Kind; row: Row; mode: 'node' | 'selector' }>()
 const emit = defineEmits<{ navigate: [NavigateTarget] }>()
@@ -69,6 +74,57 @@ const readyCount = computed(() => pods.value.filter((p) => {
 }).length)
 
 const open = (p: { name: string; namespace: string }) => emit('navigate', { kind: 'Pod', search: p.name, namespace: p.namespace })
+
+// ---- Selection and bulk delete ----------------------------------------------
+const confirm = inject(confirmKey)
+const toast = inject(toastKey, () => {})
+const canDelete = computed(() => !isReadOnly(props.cluster))
+const picked = ref(new Set<string>())
+// Pods that went away drop out of the selection.
+const selected = computed(() => pods.value.filter((p) => picked.value.has(p.uid)))
+watch(pods, () => {
+  if (picked.value.size && selected.value.length !== picked.value.size) picked.value = new Set(selected.value.map((p) => p.uid))
+})
+const isDone = (s: string) => statusTone(s) === 'muted'
+const isBad = (s: string) => statusTone(s) === 'bad'
+const doneCount = computed(() => pods.value.filter((p) => isDone(p.status)).length)
+const badCount = computed(() => pods.value.filter((p) => isBad(p.status)).length)
+const allShown = computed(() => shown.value.length > 0 && shown.value.every((p) => picked.value.has(p.uid)))
+
+function toggle(uid: string) {
+  const next = new Set(picked.value)
+  if (next.has(uid)) next.delete(uid)
+  else next.add(uid)
+  picked.value = next
+}
+function toggleAll() {
+  picked.value = allShown.value ? new Set() : new Set(shown.value.map((p) => p.uid))
+}
+function pickWhere(test: (status: string) => boolean) {
+  picked.value = new Set(pods.value.filter((p) => test(p.status)).map((p) => p.uid))
+}
+
+// At most `size` requests at a time: deleting hundreds of pods must not flood
+// the API server.
+async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<unknown>) {
+  const out: PromiseSettledResult<unknown>[] = []
+  for (let i = 0; i < items.length; i += size) out.push(...await Promise.allSettled(items.slice(i, i + size).map(run)))
+  return out
+}
+
+function deleteSelected() {
+  const list = selected.value.slice()
+  if (!list.length) return
+  const where = props.mode === 'node' ? tr(' do node {a}', { a: props.row.name }) : ''
+  confirm?.(tr('Excluir {n} pod(s){w}?', { n: list.length, w: where }), async () => {
+    const res = await inBatches(list, 10, (p) => Delete(props.cluster, podsRef.value, p.namespace, p.name, false))
+    const failed = res.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    picked.value = new Set()
+    toast(failed.length
+      ? tr('{a} excluído(s), {b} falha(s): {c}', { a: list.length - failed.length, b: failed.length, c: errMsg(failed[0].reason) })
+      : tr('{a} excluído(s)', { a: list.length }))
+  }, true)
+}
 </script>
 
 <template>
@@ -78,11 +134,29 @@ const open = (p: { name: string; namespace: string }) => emit('navigate', { kind
       <span v-if="pods.length" class="text-[0.6875rem] font-normal text-zinc-500">{{ tr('{n} prontos', { n: readyCount }) }}</span>
       <span v-if="w.loading.value" class="animate-pulse text-xs font-normal text-zinc-500">{{ tr('carregando…') }}</span>
     </h3>
+    <div v-if="canDelete && pods.length" class="mb-2 flex flex-wrap items-center gap-2 text-[0.6875rem] text-zinc-500">
+      <template v-if="selected.length">
+        <span class="text-zinc-300">{{ tr('{n} selecionado(s)', { n: selected.length }) }}</span>
+        <button class="hover:text-zinc-200 hover:underline" @click="picked = new Set()">{{ tr('Limpar') }}</button>
+        <button class="ml-auto rounded border border-rose-900 px-2 py-0.5 text-rose-300 hover:bg-rose-950" @click="deleteSelected">
+          {{ tr('Excluir {n}', { n: selected.length }) }}
+        </button>
+      </template>
+      <template v-else>
+        <span>{{ tr('Selecionar:') }}</span>
+        <button v-if="doneCount" class="hover:text-zinc-200 hover:underline" @click="pickWhere(isDone)">{{ tr('concluídos ({n})', { n: doneCount }) }}</button>
+        <button v-if="badCount" class="hover:text-zinc-200 hover:underline" @click="pickWhere(isBad)">{{ tr('com erro ({n})', { n: badCount }) }}</button>
+        <button class="hover:text-zinc-200 hover:underline" @click="pickWhere(() => true)">{{ tr('todos ({n})', { n: pods.length }) }}</button>
+      </template>
+    </div>
     <p v-if="selectorError || w.error.value" class="text-rose-300">{{ selectorError || w.error.value }}</p>
     <p v-else-if="!pods.length && !w.loading.value && ready" class="text-zinc-500">{{ tr('Nenhum pod.') }}</p>
     <table v-if="pods.length" class="w-full">
       <thead class="text-left text-[0.6875rem] text-zinc-500">
         <tr>
+          <th v-if="canDelete" class="w-5 py-1 pr-1">
+            <input type="checkbox" class="h-3.5 w-3.5 cursor-pointer accent-sky-500" :checked="allShown" :title="tr('Selecionar todos')" @change="toggleAll" />
+          </th>
           <th class="py-1 pr-2 font-normal">{{ tr('Nome') }}</th>
           <th class="px-2 font-normal">{{ tr('Ready') }}</th>
           <th class="px-2 font-normal">{{ tr('Status') }}</th>
@@ -91,7 +165,10 @@ const open = (p: { name: string; namespace: string }) => emit('navigate', { kind
         </tr>
       </thead>
       <tbody>
-        <tr v-for="p in shown" :key="p.uid" class="border-t border-zinc-800/60">
+        <tr v-for="p in shown" :key="p.uid" class="border-t border-zinc-800/60" :class="picked.has(p.uid) && 'bg-sky-500/10'">
+          <td v-if="canDelete" class="py-1.5 pr-1">
+            <input type="checkbox" class="h-3.5 w-3.5 cursor-pointer accent-sky-500" :checked="picked.has(p.uid)" @change="toggle(p.uid)" />
+          </td>
           <td class="max-w-0 truncate py-1.5 pr-2" :title="p.name">
             <button class="text-sky-400 hover:underline" @click="open(p)">{{ p.name }}</button>
           </td>
