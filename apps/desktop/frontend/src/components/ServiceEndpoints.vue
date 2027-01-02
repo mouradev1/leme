@@ -8,6 +8,7 @@ import { computed, ref, watch } from 'vue'
 import { ServiceEndpoints } from '../../wailsjs/go/api/ResourceAPI'
 import type { resources } from '../../wailsjs/go/models'
 import { errMsg } from '@/lib/bridge'
+import { openForward } from '@/lib/forward'
 import { tr } from '@/lib/i18n'
 import { usePolling } from '@/lib/visibility'
 import type { NavigateTarget } from '@/lib/types'
@@ -46,8 +47,12 @@ const openPod = (pod: string) => emit('navigate', { kind: 'Pod', search: pod, na
     <template v-if="data">
       <div class="mb-2 space-y-0.5 font-mono text-[0.6875rem] text-zinc-400">
         <div>{{ data.type }}<template v-if="data.clusterIP && data.clusterIP !== 'None'"> · {{ data.clusterIP }}</template><template v-if="data.clusterIP === 'None'"> · headless</template></div>
-        <div v-for="p in data.ports" :key="p.name + p.port + p.protocol">
-          {{ p.name ? `${p.name}: ` : '' }}{{ p.port }} <span class="text-zinc-600">→</span> {{ p.targetPort }}/{{ p.protocol }}<template v-if="p.nodePort"> · nodePort {{ p.nodePort }}</template>
+        <div v-for="p in data.ports" :key="p.name + p.port + p.protocol" class="flex items-center gap-2">
+          <span class="min-w-0 truncate">{{ p.name ? `${p.name}: ` : '' }}{{ p.port }} <span class="text-zinc-600">→</span> {{ p.targetPort }}/{{ p.protocol }}<template v-if="p.nodePort"> · nodePort {{ p.nodePort }}</template></span>
+          <button
+            v-if="p.protocol === 'TCP' && selector" class="ml-auto shrink-0 rounded border border-zinc-700 px-2 py-0.5 font-sans text-zinc-200 hover:bg-zinc-800"
+            @click="openForward({ cluster, kind: 'service', namespace, name, port: p.port })"
+          >{{ tr('Encaminhar') }}</button>
         </div>
         <div v-for="x in data.external" :key="x" class="select-text">{{ tr('externo') }}: {{ x }}</div>
       </div>

@@ -55,13 +55,14 @@ function copy(f: portforward.Forward) {
             <td class="px-3 text-zinc-400">{{ f.cluster }}</td>
             <td class="px-3">
               <span v-if="f.state === 'active'" class="text-emerald-400">{{ tr('ativo') }}</span>
+              <span v-else-if="f.state === 'reconnecting'" class="text-amber-300" :title="tr('O pod saiu; procurando outro pronto atrás do service')">{{ tr('reconectando') }}</span>
               <span v-else class="text-rose-400" :title="f.error">{{ tr('parou') }}</span>
             </td>
             <td class="px-3 text-zinc-500">{{ age(Date.parse(f.started), now) }}</td>
             <td class="px-3">
               <div class="flex justify-end gap-1">
-                <button v-if="f.state !== 'active'" class="act" :title="tr('Reconectar (o pod pode ter sido recriado)')" @click="restart(f)"><Icon name="refresh" :size="14" /></button>
-                <button class="act" :title="tr('Copiar endereço')" @click="copy(f)"><Icon name="logs" :size="14" /></button>
+                <button v-if="f.state === 'error'" class="act" :title="tr('Reconectar (o pod pode ter sido recriado)')" @click="restart(f)"><Icon name="refresh" :size="14" /></button>
+                <button class="act" :title="tr('Copiar endereço')" @click="copy(f)"><Icon name="copy" :size="14" /></button>
                 <button class="act hover:!text-rose-300" :title="tr('Parar')" @click="Stop(f.id)"><Icon name="close" :size="14" /></button>
               </div>
             </td>

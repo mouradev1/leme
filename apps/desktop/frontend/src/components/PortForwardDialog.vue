@@ -13,7 +13,7 @@ import Icon from './Icon.vue'
 const props = defineProps<{ target: ForwardTarget }>()
 const emit = defineEmits<{ close: []; started: [f: portforward.Forward] }>()
 
-interface PortOption { port: number; label: string }
+interface PortOption { port: number; label: string; disabled?: boolean }
 const options = ref<PortOption[]>([])
 const remote = ref<number | null>(props.target.port ?? null)
 const local = ref<number | null>(null) // null = automatic
@@ -26,7 +26,7 @@ onMounted(async () => {
   try {
     if (props.target.kind === 'service') {
       const ps = await ServicePorts(props.target.cluster, props.target.namespace, props.target.name)
-      options.value = ps.map((p) => ({ port: p.port, label: `${p.name ? `${p.name} · ` : ''}${p.port}/${p.protocol} → ${p.targetPort}` }))
+      options.value = ps.map((p) => ({ port: p.port, disabled: p.protocol !== 'TCP', label: `${p.name ? `${p.name} · ` : ''}${p.port}/${p.protocol} → ${p.targetPort}` }))
     } else {
       const d = await PodDetails(props.target.cluster, props.target.namespace, props.target.name)
       const seen = new Set<number>()
@@ -38,7 +38,7 @@ onMounted(async () => {
         }
       }
     }
-    if (remote.value == null && options.value.length) remote.value = options.value[0].port
+    if (remote.value == null) remote.value = options.value.find((o) => !o.disabled)?.port ?? null
   } catch (e) {
     error.value = errMsg(e)
   } finally {
@@ -83,11 +83,11 @@ async function start() {
           <div class="mb-1.5 text-zinc-400">{{ target.kind === 'service' ? tr('Porta do service') : tr('Porta do container') }}</div>
           <p v-if="loading" class="text-zinc-500">{{ tr('carregando portas…') }}</p>
           <div v-else class="space-y-1">
-            <label v-for="o in options" :key="o.port" class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-800">
-              <input v-model="remote" type="radio" :value="o.port" class="accent-sky-500" />
+            <label v-for="o in options" :key="o.label" class="flex items-center gap-2 rounded-md px-2 py-1.5" :class="o.disabled ? 'opacity-50' : 'cursor-pointer hover:bg-zinc-800'" :title="o.disabled ? tr('Só portas TCP podem ser encaminhadas') : undefined">
+              <input v-model="remote" type="radio" :value="o.port" :disabled="o.disabled" class="accent-sky-500" />
               <span class="font-mono text-zinc-200">{{ o.label }}</span>
             </label>
-            <label class="flex items-center gap-2 px-2 py-1.5 text-zinc-400">
+            <label v-if="target.kind === 'pod'" class="flex items-center gap-2 px-2 py-1.5 text-zinc-400">
               {{ tr('outra porta') }}
               <input
                 type="number" min="1" max="65535" :placeholder="tr('ex: 8080')"
@@ -105,6 +105,7 @@ async function start() {
             class="h-8 w-40 rounded-md border border-zinc-800 bg-zinc-950 px-2 font-mono text-zinc-200 outline-none focus:border-sky-600"
             @input="local = Number(($event.target as HTMLInputElement).value) || null"
           />
+          <p v-if="target.kind === 'service'" class="mt-1 text-zinc-500">{{ tr('Se o pod for trocado (deploy ou queda), o Leme reconecta em outro na mesma porta.') }}</p>
           <p class="mt-1 text-zinc-500">{{ tr('Só acessível nesta máquina (127.0.0.1). O endereço é copiado ao iniciar.') }}</p>
         </div>
 

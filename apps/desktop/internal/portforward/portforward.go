@@ -18,6 +18,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/httpstream"
@@ -49,7 +50,7 @@ type Forward struct {
 	RemotePort int32  `json:"remotePort"`
 	PodPort    int32  `json:"podPort"`
 	LocalPort  int32  `json:"localPort"`
-	State      string `json:"state"` // active | error
+	State      string `json:"state"` // active | reconnecting | error
 	Error      string `json:"error"`
 	Started    string `json:"started"`
 }
@@ -59,6 +60,27 @@ type entry struct {
 	cancel  context.CancelFunc
 	release func()
 }
+
+// link is one live connection to a pod.
+type link struct {
+	pod     string
+	podPort int32
+	local   int32
+	done    <-chan error // receives once, when the connection ends
+	close   func()
+	gone    func(context.Context) bool // the pod is leaving: move to another one
+}
+
+// dialFunc connects to the target, listening on localPort (0 = any free one).
+type dialFunc func(ctx context.Context, localPort int32) (*link, error)
+
+// How often a service forward checks its pod, and how long it keeps trying to
+// find a new one after losing it.
+var (
+	checkEvery = 3 * time.Second
+	retryEvery = 2 * time.Second
+	retryFor   = 2 * time.Minute
+)
 
 type Manager struct {
 	bus events.Emitter
@@ -86,74 +108,172 @@ func (m *Manager) changed() { m.bus.Emit(TopicChanged, m.List()) }
 // Start resolves the target, opens the local listener and returns once it is
 // accepting connections (or failed).
 func (m *Manager) Start(s *cluster.Session, req Request) (Forward, error) {
-	ctx, cancel := context.WithTimeout(s.Ctx(), 20*time.Second)
-	defer cancel()
-
-	pod, podPort, err := resolve(ctx, s.Kube, req)
-	if err != nil {
-		return Forward{}, err
-	}
-
+	dial := func(ctx context.Context, local int32) (*link, error) { return dialPod(ctx, s, req, local) }
 	fctx, stop := context.WithCancel(s.Ctx()) // dies with the cluster session
-	ready := make(chan struct{})
-	fw, err := newForwarder(fctx, s, req.Namespace, pod, req.LocalPort, podPort, ready)
+	first, err := dial(fctx, req.LocalPort)
 	if err != nil {
 		stop()
 		return Forward{}, err
 	}
-	errCh := make(chan error, 1)
-	go func() { errCh <- fw.ForwardPorts() }()
-
-	select {
-	case <-ready:
-	case err := <-errCh:
-		stop()
-		return Forward{}, friendly(err, req.LocalPort)
-	case <-ctx.Done():
-		stop()
-		return Forward{}, errors.New(i18n.T(i18n.T("o port-forward não ficou pronto a tempo", "the port-forward was not ready in time"), "the port-forward was not ready in time"))
-	}
-	ports, err := fw.GetPorts()
-	if err != nil || len(ports) == 0 {
-		stop()
-		return Forward{}, fmt.Errorf(i18n.T("não foi possível abrir a porta local: %v", "could not open the local port: %v"), err)
-	}
-
 	s.Acquire() // an active forward keeps the cluster session alive
 	e := &entry{
 		Forward: Forward{
 			ID: newID(), Cluster: s.Name, Namespace: req.Namespace, Kind: req.Kind, Name: req.Name,
-			Pod: pod, RemotePort: req.RemotePort, PodPort: podPort, LocalPort: int32(ports[0].Local),
+			Pod: first.pod, RemotePort: req.RemotePort, PodPort: first.podPort, LocalPort: first.local,
 			State: "active", Started: time.Now().UTC().Format(time.RFC3339),
 		},
 		cancel: stop, release: s.Release,
 	}
 	m.mu.Lock()
 	m.all[e.ID] = e
+	out := e.Forward
 	m.mu.Unlock()
 	m.changed()
+	go m.supervise(fctx, e, first, dial)
+	return out, nil
+}
 
-	// When the pod goes away (rollout, crash) the forward ends: keep it in the
-	// list as an error so the user sees why it stopped and can restart it.
-	go func() {
-		err := <-errCh
-		m.mu.Lock()
-		cur, ok := m.all[e.ID]
-		if ok && cur.State == "active" {
-			cur.State = "error"
-			cur.Error = i18n.T("conexão encerrada", "connection closed")
-			if err != nil {
-				cur.Error = err.Error()
+// supervise watches one forward until it is stopped. A pod forward ends with
+// its pod. A service forward follows the service: when its pod goes away
+// (rollout, crash) it reconnects to another ready one on the same local port.
+// A forward that ends stays listed as an error, so the user sees why and can
+// restart it.
+func (m *Manager) supervise(ctx context.Context, e *entry, cur *link, dial dialFunc) {
+	defer e.release()
+	defer e.cancel()
+	follow := e.Kind == "service"
+	for {
+		err := wait(ctx, cur, follow)
+		if ctx.Err() != nil {
+			return
+		}
+		if follow {
+			m.update(e, func(f *Forward) { f.State, f.Error = "reconnecting", "" })
+			var next *link
+			if next, err = redial(ctx, dial, cur.local); err == nil {
+				cur = next
+				m.update(e, func(f *Forward) { f.State, f.Pod, f.PodPort = "active", next.pod, next.podPort })
+				continue
+			}
+			if ctx.Err() != nil {
+				return
 			}
 		}
-		m.mu.Unlock()
-		e.cancel()
-		e.release()
-		if ok {
-			m.changed()
+		m.update(e, func(f *Forward) {
+			f.State, f.Error = "error", i18n.T("conexão encerrada", "connection closed")
+			if err != nil {
+				f.Error = err.Error()
+			}
+		})
+		return
+	}
+}
+
+// wait blocks until the connection ends, closing it first when follow is set
+// and its pod is leaving.
+func wait(ctx context.Context, l *link, follow bool) error {
+	tick := time.NewTicker(checkEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case err := <-l.done:
+			l.close()
+			return err
+		case <-ctx.Done():
+			l.close()
+			<-l.done
+			return nil
+		case <-tick.C:
+			if follow && l.gone(ctx) {
+				l.close()
+				<-l.done // the local port is free again
+				return nil
+			}
 		}
-	}()
-	return e.Forward, nil
+	}
+}
+
+// redial retries until a pod is ready (a rollout can take a while).
+func redial(ctx context.Context, dial dialFunc, local int32) (*link, error) {
+	deadline := time.Now().Add(retryFor)
+	for {
+		l, err := dial(ctx, local)
+		if err == nil {
+			return l, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(retryEvery):
+		}
+	}
+}
+
+// update changes a listed forward; a stopped one is no longer listed.
+func (m *Manager) update(e *entry, change func(*Forward)) {
+	m.mu.Lock()
+	_, ok := m.all[e.ID]
+	if ok {
+		change(&e.Forward)
+	}
+	m.mu.Unlock()
+	if ok {
+		m.changed()
+	}
+}
+
+// dialPod connects to the pod behind the request and waits until the local
+// port accepts connections. ctx bounds the life of the connection.
+func dialPod(ctx context.Context, s *cluster.Session, req Request, local int32) (*link, error) {
+	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	pod, podPort, err := resolve(rctx, s.Kube, req)
+	if err != nil {
+		return nil, err
+	}
+	cctx, stop := context.WithCancel(ctx)
+	ready := make(chan struct{})
+	fw, err := newForwarder(cctx, s, req.Namespace, pod, local, podPort, ready)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	done := make(chan error, 1)
+	go func() { done <- fw.ForwardPorts() }()
+
+	select {
+	case <-ready:
+	case err := <-done:
+		stop()
+		return nil, friendly(err, local)
+	case <-rctx.Done():
+		stop()
+		return nil, errors.New(i18n.T("o port-forward não ficou pronto a tempo", "the port-forward was not ready in time"))
+	}
+	ports, err := fw.GetPorts()
+	if err != nil || len(ports) == 0 {
+		stop()
+		return nil, fmt.Errorf(i18n.T("não foi possível abrir a porta local: %v", "could not open the local port: %v"), err)
+	}
+	return &link{
+		pod: pod, podPort: podPort, local: int32(ports[0].Local), done: done, close: stop,
+		gone: func(ctx context.Context) bool { return podGone(ctx, s.Kube, req.Namespace, pod) },
+	}, nil
+}
+
+// podGone is true only when the API says so: a failed request keeps the
+// connection, and a pod that is merely not ready is left alone.
+func podGone(ctx context.Context, kube kubernetes.Interface, ns, name string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	p, err := kube.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return apierrors.IsNotFound(err)
+	}
+	return p.DeletionTimestamp != nil || p.Status.Phase != corev1.PodRunning
 }
 
 // Stop ends a forward and removes it from the list.
@@ -255,7 +375,9 @@ func resolve(ctx context.Context, kube kubernetes.Interface, req Request) (strin
 func ServiceTarget(svc *corev1.Service, pods []corev1.Pod, servicePort int32) (string, int32, error) {
 	var sp *corev1.ServicePort
 	for i := range svc.Spec.Ports {
-		if svc.Spec.Ports[i].Port == servicePort {
+		// Only TCP can be forwarded (DNS exposes 53 as both TCP and UDP).
+		proto := svc.Spec.Ports[i].Protocol
+		if svc.Spec.Ports[i].Port == servicePort && (proto == "" || proto == corev1.ProtocolTCP) {
 			sp = &svc.Spec.Ports[i]
 		}
 	}
@@ -294,7 +416,7 @@ func podReady(p corev1.Pod) bool {
 
 func friendly(err error, local int32) error {
 	if err == nil {
-		return errors.New(i18n.T(i18n.T("o port-forward terminou antes de ficar pronto", "the port-forward ended before it was ready"), "the port-forward ended before it was ready"))
+		return errors.New(i18n.T("o port-forward terminou antes de ficar pronto", "the port-forward ended before it was ready"))
 	}
 	if strings.Contains(err.Error(), "unable to listen") || strings.Contains(err.Error(), "address already in use") {
 		if local > 0 {

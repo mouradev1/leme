@@ -25,4 +25,6 @@ export function trackForwards() {
   on<portforward.Forward[]>('portforwards:changed', (l) => (forwards.value = l ?? []))
 }
 
-export const forwardURL = (f: { localPort: number }) => `http://localhost:${f.localPort}`
+const TLS_PORTS = new Set([443, 8443])
+export const forwardURL = (f: { localPort: number; remotePort?: number; podPort?: number }) =>
+  `${TLS_PORTS.has(f.remotePort ?? 0) || TLS_PORTS.has(f.podPort ?? 0) ? 'https' : 'http'}://localhost:${f.localPort}`

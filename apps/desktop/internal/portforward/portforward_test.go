@@ -1,8 +1,12 @@
 package portforward
 
 import (
+	"context"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -71,9 +75,9 @@ type errString string
 
 func (e errString) Error() string { return string(e) }
 
-type nopBus struct{ n int }
+type nopBus struct{ n atomic.Int32 }
 
-func (b *nopBus) Emit(string, any) { b.n++ }
+func (b *nopBus) Emit(string, any) { b.n.Add(1) }
 
 // Disconnecting a cluster stops only that cluster's forwards.
 func TestStopCluster(t *testing.T) {
@@ -94,11 +98,69 @@ func TestStopCluster(t *testing.T) {
 	if got := m.List(); len(got) != 1 || got[0].ID != "b" {
 		t.Fatalf("remaining = %+v, want only b", got)
 	}
-	if bus.n != 1 {
-		t.Fatalf("changed emitted %d times, want 1", bus.n)
+	if bus.n.Load() != 1 {
+		t.Fatalf("changed emitted %d times, want 1", bus.n.Load())
 	}
 	m.StopCluster("nope")
-	if bus.n != 1 {
+	if bus.n.Load() != 1 {
 		t.Fatal("no-op StopCluster should not emit")
+	}
+}
+
+// A service forward moves to another pod when its pod leaves, on the same
+// local port; a pod forward ends.
+func TestSuperviseFollowsService(t *testing.T) {
+	oldCheck, oldRetry := checkEvery, retryEvery
+	checkEvery, retryEvery = time.Millisecond, time.Millisecond
+	defer func() { checkEvery, retryEvery = oldCheck, oldRetry }()
+
+	fake := func(pod string, local int32, gone bool) *link {
+		done := make(chan error, 1)
+		var once sync.Once
+		return &link{pod: pod, local: local, done: done,
+			close: func() { once.Do(func() { done <- nil }) },
+			gone:  func(context.Context) bool { return gone }}
+	}
+	m := NewManager(&nopBus{})
+	ctx, cancel := context.WithCancel(context.Background())
+	released := make(chan struct{})
+	e := &entry{Forward: Forward{ID: "a", Kind: "service", State: "active", Pod: "web-1"}, cancel: cancel, release: func() { close(released) }}
+	m.all["a"] = e
+
+	var tries atomic.Int32
+	dial := func(_ context.Context, local int32) (*link, error) {
+		if local != 8080 {
+			t.Errorf("reconnected on port %d, want 8080", local)
+		}
+		if tries.Add(1) == 1 {
+			return nil, errString("no ready pod yet")
+		}
+		return fake("web-2", local, false), nil
+	}
+	go m.supervise(ctx, e, fake("web-1", 8080, true), dial)
+
+	deadline := time.Now().Add(2 * time.Second)
+	for got := m.List()[0]; got.Pod != "web-2" || got.State != "active"; got = m.List()[0] {
+		if time.Now().After(deadline) {
+			t.Fatalf("forward = %+v, want active on web-2", got)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	m.Stop("a")
+	select {
+	case <-released:
+	case <-time.After(2 * time.Second):
+		t.Fatal("session not released after Stop")
+	}
+}
+
+func TestServiceTargetPrefersTCP(t *testing.T) {
+	s := svc(
+		corev1.ServicePort{Port: 53, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt32(5353)},
+		corev1.ServicePort{Port: 53, Protocol: corev1.ProtocolUDP, TargetPort: intstr.FromInt32(53)},
+	)
+	_, port, err := ServiceTarget(s, []corev1.Pod{pod("dns", true)}, 53)
+	if err != nil || port != 5353 {
+		t.Fatalf("got (%d, %v), want 5353", port, err)
 	}
 }
