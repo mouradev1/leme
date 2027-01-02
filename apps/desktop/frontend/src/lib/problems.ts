@@ -16,6 +16,7 @@ export interface Problem {
   hint: string
   severity: Severity
   restarts: number
+  last?: string // how long ago the last restart was, e.g. "10d"
 }
 
 const CRITICAL: [RegExp, string][] = [
@@ -42,7 +43,8 @@ export function findProblems(columns: { name: string }[], rows: Row[]): Problem[
   for (const r of rows) {
     const status = cell(r.cells[iStatus])
     const restarts = Number.parseInt(cell(r.cells[iRestarts]), 10) || 0
-    const base = { uid: r.uid, name: r.name, namespace: r.namespace ?? '', restarts }
+    const last = /\((.+) ago\)/.exec(cell(r.cells[iRestarts]))?.[1]
+    const base = { uid: r.uid, name: r.name, namespace: r.namespace ?? '', restarts, last }
     const crit = CRITICAL.find(([re]) => re.test(status))
     if (crit) {
       out.push({ ...base, reason: status, hint: crit[1], severity: 'critical' })
@@ -58,7 +60,25 @@ export function findProblems(columns: { name: string }[], rows: Row[]): Problem[
       out.push({ ...base, reason: tr('Não pronto'), hint: tr('{a} de {b} containers prontos (readiness falhando)', { a: ready[1], b: ready[2] }), severity: 'warning' })
       continue
     }
-    if (restarts >= 5) out.push({ ...base, reason: tr('Reinícios'), hint: `reiniciou ${restarts} vezes`, severity: 'warning' })
+    if (restarts >= 5) out.push({ ...base, reason: tr('Reinícios'), hint: tr('reiniciou {n} vezes', { n: restarts }), severity: 'warning' })
   }
   return out.sort((a, b) => (a.severity === b.severity ? b.restarts - a.restarts : a.severity === 'critical' ? -1 : 1))
+}
+
+export interface Incomplete { uid: string; name: string; namespace: string; ready: number; desired: number }
+
+/** Deployments summed up from their table ("Ready" is "ready/desired"). */
+export function deploymentHealth(columns: { name: string }[], rows: Row[]) {
+  const i = columns.findIndex((c) => c.name.toLowerCase() === 'ready')
+  const incomplete: Incomplete[] = []
+  let complete = 0, stopped = 0
+  for (const r of rows) {
+    const m = /^(\d+)\/(\d+)$/.exec(cell(r.cells[i]))
+    if (!m) continue
+    const ready = Number(m[1]), desired = Number(m[2])
+    if (desired === 0) stopped++
+    else if (ready >= desired) complete++
+    else incomplete.push({ uid: r.uid, name: r.name, namespace: r.namespace ?? '', ready, desired })
+  }
+  return { complete, stopped, incomplete }
 }

@@ -42,6 +42,10 @@ export function IngressRules(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['IngressRules'](arg1, arg2, arg3);
 }
 
+export function NodeCapacity(arg1) {
+  return window['go']['api']['ResourceAPI']['NodeCapacity'](arg1);
+}
+
 export function PodContainers(arg1, arg2, arg3) {
   return window['go']['api']['ResourceAPI']['PodContainers'](arg1, arg2, arg3);
 }
@@ -56,6 +60,10 @@ export function PodEnv(arg1, arg2, arg3) {
 
 export function PodSelector(arg1, arg2, arg3, arg4) {
   return window['go']['api']['ResourceAPI']['PodSelector'](arg1, arg2, arg3, arg4);
+}
+
+export function PodSizes(arg1, arg2) {
+  return window['go']['api']['ResourceAPI']['PodSizes'](arg1, arg2);
 }
 
 export function RefreshCatalog(arg1) {

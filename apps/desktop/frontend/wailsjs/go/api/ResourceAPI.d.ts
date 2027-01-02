@@ -26,6 +26,8 @@ export function GetYAML(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):
 
 export function IngressRules(arg1:string,arg2:string,arg3:string):Promise<resources.IngressRules>;
 
+export function NodeCapacity(arg1:string):Promise<Array<api.NodeCapacity>>;
+
 export function PodContainers(arg1:string,arg2:string,arg3:string):Promise<api.PodContainers>;
 
 export function PodDetails(arg1:string,arg2:string,arg3:string):Promise<pods.Details>;
@@ -33,6 +35,8 @@ export function PodDetails(arg1:string,arg2:string,arg3:string):Promise<pods.Det
 export function PodEnv(arg1:string,arg2:string,arg3:string):Promise<Array<pods.ContainerEnv>>;
 
 export function PodSelector(arg1:string,arg2:resources.Ref,arg3:string,arg4:string):Promise<string>;
+
+export function PodSizes(arg1:string,arg2:string):Promise<Array<api.PodSize>>;
 
 export function RefreshCatalog(arg1:string):Promise<Array<resources.Kind>>;
 

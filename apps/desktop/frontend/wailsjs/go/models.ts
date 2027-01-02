@@ -22,6 +22,22 @@ export namespace api {
 	        this.promPort = source["promPort"];
 	    }
 	}
+	export class NodeCapacity {
+	    name: string;
+	    cpu: number;
+	    memory: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new NodeCapacity(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.cpu = source["cpu"];
+	        this.memory = source["memory"];
+	    }
+	}
 	export class PodContainers {
 	    containers: string[];
 	    initContainers: string[];
@@ -34,6 +50,30 @@ export namespace api {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.containers = source["containers"];
 	        this.initContainers = source["initContainers"];
+	    }
+	}
+	export class PodSize {
+	    namespace: string;
+	    name: string;
+	    kind: string;
+	    workload: string;
+	    cpuRequest: number;
+	    memRequest: number;
+	    memLimit: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PodSize(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.namespace = source["namespace"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.workload = source["workload"];
+	        this.cpuRequest = source["cpuRequest"];
+	        this.memRequest = source["memRequest"];
+	        this.memLimit = source["memLimit"];
 	    }
 	}
 	export class Prefs {
