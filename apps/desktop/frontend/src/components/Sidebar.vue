@@ -21,8 +21,8 @@ import { usePanelWidth } from '@/lib/resize'
 import { px } from '@/lib/zoom'
 
 const view = defineModel<View | null>('view', { required: true })
-defineProps<{ updateAvailable?: boolean }>()
-const emit = defineEmits<{ addKubeconfig: []; openCluster: [name: string]; checkUpdate: []; settings: []; openTab: [view: View]; clusterMenu: [e: MouseEvent, name: string]; rancherKey: [url: string]; navigate: [target: NavigateTarget] }>()
+defineProps<{ updateAvailable?: boolean; pair?: string[] | null }>()
+const emit = defineEmits<{ addKubeconfig: []; openCluster: [name: string]; openBeside: [name: string]; checkUpdate: []; settings: []; openTab: [view: View]; clusterMenu: [e: MouseEvent, name: string]; rancherKey: [url: string]; navigate: [target: NavigateTarget] }>()
 
 const store = useClusters()
 const { contexts, active, sections, connecting, error, failed, catalog } = storeToRefs(store)
@@ -284,7 +284,7 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
         <div class="max-h-72 overflow-auto py-1">
           <button
             v-for="c in switcherList" :key="c.name"
-            class="flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-zinc-800"
+            class="group flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left hover:bg-zinc-800"
             :class="c.name === active && 'text-sky-300'" @click="pick(c.name)"
             @contextmenu.prevent="switcherOpen = false; emit('clusterMenu', $event, c.name)"
           >
@@ -295,6 +295,12 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
             <span class="min-w-0 flex-1 truncate" :title="c.name">{{ clusterLabel(c.name) }}</span>
             <span v-if="isProd(c.name)" class="h-3 w-0.5 shrink-0 rounded bg-rose-500" :title="tr('Cluster de produção')" />
             <span v-if="connecting === c.name" class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
+            <span v-if="pair?.includes(c.name)" class="shrink-0 text-sky-300" :title="tr('Lado a lado')"><Icon name="split" :size="12" /></span>
+            <span
+              v-else-if="c.name !== active" role="button" :title="tr('Abrir lado a lado')"
+              class="shrink-0 rounded p-0.5 text-zinc-500 opacity-0 group-hover:opacity-100 hover:bg-zinc-700 hover:text-zinc-100"
+              @click.stop="switcherOpen = false; emit('openBeside', c.name)"
+            ><Icon name="split" :size="12" /></span>
           </button>
           <p v-if="!switcherList.length" class="px-3 py-2 text-xs text-zinc-500">{{ tr('Nenhum cluster.') }}</p>
         </div>
@@ -302,7 +308,7 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
     </div>
 
     <!-- List: every cluster -->
-    <div v-show="clusterOpen && !compact" class="overflow-auto px-1.5 pb-2" :class="active ? 'max-h-52' : 'min-h-0 flex-1'">
+    <div v-show="clusterOpen && !compact" class="overflow-x-hidden overflow-y-auto px-1.5 pb-2" :class="active ? 'max-h-52' : 'min-h-0 flex-1'">
       <button
         v-for="c in contexts" :key="c.name"
         class="group relative flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-zinc-800/70"
@@ -326,6 +332,12 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
           :title="`Rancher ${rancherOf(c)!.name}: ${tr(stateLabel[rancherOf(c)!.state] ?? rancherOf(c)!.state)}`"
         >{{ tr('rancher') }}</span>
         <span v-if="connecting === c.name" class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
+        <span v-if="pair?.includes(c.name)" class="shrink-0 text-sky-300" :title="tr('Lado a lado')"><Icon name="split" :size="12" /></span>
+        <span
+          v-else-if="active && c.name !== active" role="button" :title="tr('Abrir lado a lado')"
+          class="hidden shrink-0 rounded p-0.5 text-zinc-400 group-hover:block hover:bg-zinc-700 hover:text-zinc-100"
+          @click.stop="emit('openBeside', c.name)"
+        ><Icon name="split" :size="12" /></span>
       </button>
       <p v-if="!contexts.length" class="px-2 py-2 text-xs text-zinc-500">
         {{ tr('Nenhum context.') }} <button class="text-sky-400 hover:underline" @click="emit('addKubeconfig')">{{ tr('Adicionar kubeconfig') }}</button>
@@ -411,7 +423,7 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
           @keydown.esc="filter = ''"
         />
       </div>
-      <nav class="min-h-0 flex-1 overflow-auto px-1.5 pb-3" @mousedown.middle.prevent>
+      <nav class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1.5 pb-3" @mousedown.middle.prevent>
         <!-- Flat results while filtering -->
         <template v-if="matches">
           <button
@@ -430,6 +442,10 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
             class="nav-item" :class="view?.type === 'overview' && 'nav-active'"
             @click="nav({ type: 'overview' }, $event)" @auxclick="nav({ type: 'overview' }, $event)"
           ><Icon name="overview" /> {{ tr('Overview') }}</button>
+          <button
+            class="nav-item" :class="view?.type === 'sizing' && 'nav-active'"
+            @click="nav({ type: 'sizing' }, $event)" @auxclick="nav({ type: 'sizing' }, $event)"
+          ><Icon name="sliders" /> {{ tr('Consumo') }}</button>
 
           <template v-for="s in tree" :key="s.name">
             <!-- direct links -->
@@ -526,6 +542,6 @@ const panel = usePanelWidth('sidebar', 256, 200, { side: 'left', reserve: 560, z
 <style scoped>
 @reference "../style.css";
 .nav-item { @apply flex w-full items-center gap-2.5 rounded-md px-2 py-[5px] text-left text-zinc-300 hover:bg-zinc-800/70 hover:text-zinc-100; }
-.nav-sub { @apply flex w-full items-center gap-1.5 rounded-md px-2 py-[3px] text-left text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100; }
+.nav-sub { @apply flex w-full min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap gap-1.5 rounded-md px-2 py-[3px] text-left text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100; }
 .nav-active { @apply bg-sky-500/15 text-sky-200 hover:bg-sky-500/20; }
 </style>

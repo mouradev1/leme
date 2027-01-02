@@ -167,7 +167,7 @@ const canDelete = computed(() => acts.value.includes('delete'))
 </script>
 
 <template>
-  <aside class="relative flex h-full shrink-0 flex-col border-l border-zinc-800 bg-zinc-925" :style="{ width: `${panel.width.value}px` }">
+  <aside class="side-panel relative flex h-full shrink-0 flex-col border-l border-zinc-800 bg-zinc-925" :style="{ width: `${panel.width.value}px` }">
     <div
       class="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-sky-500/40"
       :class="panel.dragging.value && 'bg-sky-500/60'"

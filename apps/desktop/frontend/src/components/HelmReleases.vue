@@ -4,7 +4,6 @@ import { usePolling } from '@/lib/visibility'
 import { isReadOnly } from '@/lib/guard'
 /** Helm releases: list, history, values, rollback, uninstall. */
 import { computed, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
 import { History, ListReleases, Rollback, Uninstall, Values } from '../../wailsjs/go/api/HelmAPI'
 import type { helm } from '../../wailsjs/go/models'
 import { useClusters } from '@/stores/clusters'
@@ -17,10 +16,15 @@ import { usePanelWidth } from '@/lib/resize'
 import Icon from './Icon.vue'
 import HelmInstallDialog from './HelmInstallDialog.vue'
 
-const props = defineProps<{ cluster: string }>()
+const props = withDefaults(defineProps<{ cluster: string; focused?: boolean }>(), { focused: true })
 const emit = defineEmits<{ confirm: [title: string, run: () => Promise<void>, danger?: boolean]; toast: [msg: string] }>()
 const store = useClusters()
-const { namespaces, selectedNamespaces } = storeToRefs(store)
+const session = computed(() => store.sessions[props.cluster])
+const namespaces = computed(() => session.value?.namespaces ?? [])
+const selectedNamespaces = computed({
+  get: () => session.value?.selectedNamespaces ?? [],
+  set: (v: string[]) => store.setNamespaces(props.cluster, v),
+})
 
 const releases = ref<helm.Release[]>([])
 const dialog = ref<{ release?: helm.Release } | null>(null)
@@ -97,15 +101,15 @@ function uninstall(r: helm.Release) {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0">
+  <div class="relative flex h-full min-w-0">
     <div class="flex min-w-0 flex-1 flex-col">
       <div class="flex items-center gap-2 border-b border-zinc-800/80 px-4 py-2.5">
         <h1 class="text-[0.9375rem] font-semibold text-zinc-100">{{ tr('Helm Releases') }}</h1>
         <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[0.6875rem] text-zinc-400">{{ filtered.length }}</span>
         <span v-if="loading" class="h-3 w-3 animate-spin rounded-full border-2 border-zinc-600 border-t-sky-400" />
-        <div class="ml-auto flex min-w-[420px] flex-1 items-center justify-end gap-2">
-          <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="store.projects" />
-          <div class="flex max-w-md min-w-0 flex-1"><SearchBox v-model="search" :placeholder="tr('Buscar releases…')" /></div>
+        <div class="ml-auto flex min-w-[300px] flex-1 items-center justify-end gap-2">
+          <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="session?.projects" @open="store.refreshNamespaces(cluster)" />
+          <div class="flex max-w-md min-w-0 flex-1"><SearchBox v-model="search" :shortcut="focused" :placeholder="tr('Buscar releases…')" /></div>
           <button v-if="!isReadOnly(cluster)" class="h-8 shrink-0 rounded-md bg-sky-600 px-3 text-xs font-medium text-white hover:bg-sky-500" @click="dialog = {}">{{ tr('Instalar chart') }}</button>
         </div>
       </div>
@@ -141,7 +145,7 @@ function uninstall(r: helm.Release) {
       </div>
     </div>
 
-    <aside v-if="sel" class="relative flex shrink-0 flex-col border-l border-zinc-800 bg-zinc-925" :style="{ width: `${panel.width.value}px` }">
+    <aside v-if="sel" class="side-panel relative flex shrink-0 flex-col border-l border-zinc-800 bg-zinc-925" :style="{ width: `${panel.width.value}px` }">
             <div
               class="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-sky-500/40"
               :class="panel.dragging.value && 'bg-sky-500/60'"
