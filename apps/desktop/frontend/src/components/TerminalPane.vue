@@ -10,7 +10,7 @@ import type { Terminal } from '@xterm/xterm'
 import { Close, OpenExec, OpenLocal, OpenNodeShell, Resize, Write } from '../../wailsjs/go/api/TerminalAPI'
 import type { terminal } from '../../wailsjs/go/models'
 import { b64ToBytes, errMsg, newId, on } from '@/lib/bridge'
-import { terminalTheme, theme } from '@/lib/theme'
+import { palette, terminalTheme, theme } from '@/lib/theme'
 import { px, zoom } from '@/lib/zoom'
 import { ClipboardGetText, ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
@@ -28,7 +28,7 @@ const offs: (() => void)[] = []
 let term: Terminal | null = null
 let ro: ResizeObserver | null = null
 
-watch(theme, () => term && (term.options.theme = terminalTheme()))
+watch([theme, palette], () => term && (term.options.theme = terminalTheme()))
 let refit = () => {}
 watch(zoom, () => { if (term) { term.options.fontSize = px(13); refit() } })
 

@@ -7,6 +7,7 @@ import Icon from './Icon.vue'
 
 const props = defineProps<{ options: string[]; disabled?: boolean; projects?: Record<string, string> }>()
 const model = defineModel<string[]>({ required: true })
+const emit = defineEmits<{ open: [] }>()
 
 const open = ref(false)
 const q = ref('')
@@ -24,7 +25,9 @@ const label = computed(() => {
 
 const filtered = computed(() => {
   const s = q.value.trim().toLowerCase()
-  const list = s ? props.options.filter((o) => o.toLowerCase().includes(s)) : props.options
+  // A selected namespace that is gone stays listed, so it can be un-ticked.
+  const all = [...new Set([...props.options, ...model.value])].sort()
+  const list = s ? all.filter((o) => o.toLowerCase().includes(s)) : all
   // Selected first, so they're easy to un-tick in long lists.
   const sel = new Set(model.value)
   return [...list.filter((o) => sel.has(o)), ...list.filter((o) => !sel.has(o))]
@@ -50,6 +53,7 @@ function selectProject(list: string[]) {
 async function toggleOpen() {
   if (props.disabled) return
   open.value = !open.value
+  if (open.value) emit('open')
   q.value = ''
   await nextTick()
   input.value?.focus()

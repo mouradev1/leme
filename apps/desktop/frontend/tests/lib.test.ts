@@ -48,3 +48,12 @@ test('statusTone and bytes', () => {
   assert.equal(statusTone('Running'), 'ok')
   assert.match(bytes(1536 * 1024), /1[.,]5\s?Mi/)
 })
+
+test('deploymentHealth splits complete, stopped and incomplete', async () => {
+  const { deploymentHealth } = await import('@/lib/problems')
+  const row = (name: string, ready: string) => ({ uid: name, name, namespace: 'a', cells: [name, ready] }) as never
+  const h = deploymentHealth([{ name: 'Name' }, { name: 'Ready' }], [row('ok', '2/2'), row('off', '0/0'), row('bad', '1/3')])
+  assert.equal(h.complete, 1)
+  assert.equal(h.stopped, 1)
+  assert.deepEqual(h.incomplete.map((d) => [d.name, d.ready, d.desired]), [['bad', 1, 3]])
+})

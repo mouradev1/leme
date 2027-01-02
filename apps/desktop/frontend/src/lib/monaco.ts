@@ -1,6 +1,6 @@
 import { watch } from 'vue'
 import type * as Monaco from 'monaco-editor/esm/vs/editor/editor.api'
-import { monacoTheme, theme } from './theme'
+import { monacoTheme, palette, theme, token } from './theme'
 
 export type MonacoApi = typeof Monaco
 
@@ -45,12 +45,13 @@ export function loadMonaco(): Promise<MonacoApi> {
     ;(globalThis as unknown as { MonacoEnvironment: object }).MonacoEnvironment = {
       getWorker: () => new worker.default(),
     }
-    monaco.editor.defineTheme('leme-dark', {
+    const defineDark = () => monaco.editor.defineTheme('leme-dark', {
       base: 'vs-dark',
       inherit: true,
       rules: [],
-      colors: { 'editor.background': '#1e2225' },
+      colors: { 'editor.background': token('--color-zinc-950') },
     })
+    defineDark()
     monaco.editor.defineTheme('leme-light', {
       base: 'vs',
       inherit: true,
@@ -59,7 +60,10 @@ export function loadMonaco(): Promise<MonacoApi> {
     })
     // Theme is global in Monaco: follow the app theme for every open editor.
     monaco.editor.setTheme(monacoTheme())
-    watch(theme, () => monaco.editor.setTheme(monacoTheme()))
+    watch([theme, palette], () => {
+      defineDark()
+      monaco.editor.setTheme(monacoTheme())
+    })
     return monaco
   })()
   return loading

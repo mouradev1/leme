@@ -18,7 +18,6 @@ import {
   type ColumnDef, type RowSelectionState, type SortingFn, type SortingState, type VisibilityState,
 } from '@tanstack/vue-table'
 import { useVirtualizer } from '@tanstack/vue-virtual'
-import { storeToRefs } from 'pinia'
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime'
 import type { resources } from '../../wailsjs/go/models'
 import { useResourceWatch } from '@/composables/useResourceWatch'
@@ -34,6 +33,7 @@ import { makeMatcher } from '@/lib/search'
 import { STATUS_COLUMNS, statusTone, toneClass } from '@/lib/status'
 import { actionLabel, dangerous, isKind } from '@/lib/actions'
 import NamespaceSelect from './NamespaceSelect.vue'
+import Icon from './Icon.vue'
 import SearchBox from './SearchBox.vue'
 import ContextMenu, { type MenuItem } from './ContextMenu.vue'
 import DetailsDrawer from './DetailsDrawer.vue'
@@ -51,7 +51,12 @@ const emit = defineEmits<{
 const search = defineModel<string>('search', { default: '' })
 
 const store = useClusters()
-const { namespaces, selectedNamespaces } = storeToRefs(store)
+const session = computed(() => store.sessions[props.cluster])
+const namespaces = computed(() => session.value?.namespaces ?? [])
+const selectedNamespaces = computed({
+  get: () => session.value?.selectedNamespaces ?? [],
+  set: (v: string[]) => store.setNamespaces(props.cluster, v),
+})
 const caseSensitive = ref(false)
 const regex = ref(false)
 
@@ -114,7 +119,7 @@ const QUICK = computed(() => QUICK_LABELS.filter(([q]) => quickSets.value?.[q]))
 // Kind tabs: the other common kinds of this section (Workloads, Config, Network...).
 const SKIP_SECTIONS = new Set(['Custom Resources', 'Other', 'Events', 'Namespaces', 'Nodes'])
 const kindTabs = computed(() => {
-  const sec = store.sections.find((s) => s.kinds.some((k) => k.group === props.kind.group && k.resource === props.kind.resource))
+  const sec = store.sectionsOf(props.cluster).find((s) => s.kinds.some((k) => k.group === props.kind.group && k.resource === props.kind.resource))
   if (!sec || SKIP_SECTIONS.has(sec.name)) return []
   const list = sortKinds(sec.kinds).filter((k) => kindRank(k) < 999).slice(0, 12)
   return list.length > 1 ? list : []
@@ -256,6 +261,7 @@ const columnDefs = computed<ColumnDef<Row, unknown>[]>(() => {
 })
 
 // ---- column visibility (persisted per kind) ---------------------------------
+const narrow = ref(false)
 const colKey = `leme:cols:${props.kind.group}/${props.kind.resource}`
 const overrides = ref<VisibilityState>((() => {
   try { return JSON.parse(localStorage.getItem(colKey) ?? '{}') } catch { return {} }
@@ -266,6 +272,7 @@ const visibility = computed<VisibilityState>(() => {
     // "wide" columns hidden by default, except Node on pods (too useful).
     if (c.priority > 0 && !(isPods.value && c.name === 'Node')) v[`c:${c.name}`] = false
   }
+  if (narrow.value) Object.assign(v, { cpu: false, memory: false })
   return { ...v, ...overrides.value }
 })
 const colMenu = ref<{ x: number; y: number } | null>(null)
@@ -302,6 +309,18 @@ const WIDTHS: Record<string, [string, number]> = {
   cpu: ['76px', 76], memory: ['86px', 86], 'c:Ready': ['100px', 100], 'c:Restarts': ['90px', 90],
   owner: ['minmax(110px,1fr)', 110], age: ['70px', 70], menu: ['44px', 44],
 }
+// A narrow list (half of the window side by side) keeps status on screen:
+// tighter name and namespace, and no usage columns unless asked for.
+const NARROW: Record<string, [string, number]> = {
+  name: ['minmax(180px,3fr)', 180], namespace: ['minmax(90px,1fr)', 90], 'c:Ready': ['86px', 86], 'c:Restarts': ['76px', 76], 'c:Status': ['132px', 132],
+}
+let sizes: ResizeObserver | null = null
+onMounted(() => {
+  if (!scrollEl.value) return
+  sizes = new ResizeObserver(([e]) => (narrow.value = e.contentRect.width < px(760)))
+  sizes.observe(scrollEl.value)
+})
+onBeforeUnmount(() => sizes?.disconnect())
 const scalePx = (t: string) => t.replace(/(\d+)px/g, (_, n) => `${px(Number(n))}px`)
 // Widths set by dragging a header's right edge (per kind); the rest stay automatic.
 const colWidths = useColumnWidths(`${props.kind.group}/${props.kind.resource}`)
@@ -309,7 +328,7 @@ const FIXED = new Set(['select', 'menu'])
 const tracks = computed(() => table.getVisibleLeafColumns().map((c) => {
   const set = colWidths.widths.value[c.id]
   if (set && !FIXED.has(c.id)) return [`${px(set)}px`, px(set)] as [string, number]
-  const [css, w] = WIDTHS[c.id] ?? ['minmax(100px,1fr)', 100]
+  const [css, w] = (narrow.value ? NARROW[c.id] : undefined) ?? WIDTHS[c.id] ?? ['minmax(100px,1fr)', 100]
   return [scalePx(css), px(w)] as [string, number]
 }))
 const gridStyle = computed(() => ({ display: 'grid', gridTemplateColumns: tracks.value.map((t) => t[0]).join(' ') }))
@@ -351,7 +370,7 @@ const detailsRow = computed(() => liveSelected.value ?? (selectedUid.value ? sna
 // ConfigMap...) shown in the side panel without leaving this list.
 const peek = ref<{ kind: resources.Kind; name: string; namespace?: string } | null>(null)
 function openPeek(t: NavigateTarget) {
-  const k = store.findKind(t.kind)
+  const k = store.findKind(t.kind, props.cluster)
   if (!k || !t.search) return emit('navigate', t) // unknown kind: fall back to the list view
   peek.value = { kind: k, name: t.search, namespace: t.namespace }
 }
@@ -444,7 +463,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <div class="relative flex h-full min-w-0">
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- Kind tabs -->
-      <nav v-if="kindTabs.length" class="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-zinc-800 px-3 text-[0.8125rem] whitespace-nowrap">
+      <nav v-if="kindTabs.length" class="flex h-9 shrink-0 items-end gap-1 overflow-x-auto overflow-y-hidden border-b border-zinc-800 px-3 text-[0.8125rem] whitespace-nowrap">
         <button
           v-for="k in kindTabs" :key="`${k.group}/${k.resource}`"
           class="-mb-px border-b-2 px-2.5 pb-1.5"
@@ -469,15 +488,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           >{{ tr(l) }} <span :class="!quickSets[q]?.size ? 'text-zinc-500' : q === 'problems' ? 'text-rose-300' : q === 'warnings' ? 'text-amber-300' : 'text-zinc-500'">{{ quickSets[q]?.size ?? 0 }}</span></button>
         </div>
         <span v-if="metricsScope && !metricsOk" class="text-[0.6875rem] text-zinc-600" :title="tr('metrics-server não encontrado no cluster')">{{ tr('sem métricas') }}</span>
-        <div class="ml-auto flex min-w-[420px] flex-1 items-center justify-end gap-2">
-          <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="store.projects" :disabled="!kind.namespaced" />
-          <div class="flex max-w-md min-w-0 flex-1">
+        <div class="ml-auto flex min-w-[300px] flex-1 flex-wrap items-center justify-end gap-2">
+          <NamespaceSelect v-model="selectedNamespaces" :options="namespaces" :projects="session?.projects" @open="store.refreshNamespaces(cluster)" :disabled="!kind.namespaced" />
+          <div class="flex max-w-md min-w-44 flex-1">
             <SearchBox
               ref="searchBox" :shortcut="focused"
               v-model="search" v-model:case-sensitive="caseSensitive" v-model:regex="regex"
               :placeholder="tr('Buscar {k}…', { k: kind.kind })" :error="matcher?.error"
             />
           </div>
+          <button
+            v-if="kind.verbs.includes('create') && !isReadOnly(cluster) && canCreate(cluster, kind, queryNs)"
+            class="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-sky-600 px-3 text-xs font-medium text-white hover:bg-sky-500"
+            :title="tr('Criar {k}', { k: kind.kind })" @click="emit('create')"
+          ><Icon name="plus" :size="13" /> {{ tr('Criar') }}</button>
         </div>
       </div>
 
@@ -561,12 +585,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       @close="selectedUid = ''" @action="onAction" @navigate="openPeek"
       @container="(a, c, r) => emit('container', a, c, r)"
     />
-
-    <button
-      v-if="kind.verbs.includes('create') && !detailsRow && !peek && !isReadOnly(cluster) && canCreate(cluster, kind, queryNs)"
-      class="absolute right-6 bottom-6 z-20 grid h-11 w-11 place-items-center rounded-full bg-sky-500 text-2xl leading-none text-white shadow-lg shadow-sky-900/50 transition hover:scale-105 hover:bg-sky-400"
-      :title="tr('Criar {k}', { k: kind.kind })" @click="emit('create')"
-    >+</button>
 
     <ContextMenu
       v-if="menu" :x="menu.x" :y="menu.y" :items="menuItems" :title="menu.row.name"

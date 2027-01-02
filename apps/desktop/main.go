@@ -117,7 +117,7 @@ func main() {
 		Height:           900,
 		MinWidth:         960,
 		MinHeight:        600,
-		BackgroundColour: &options.RGBA{R: 30, G: 34, B: 37, A: 1}, // #1e2225, the app background
+		BackgroundColour: &options.RGBA{R: 22, G: 21, B: 31, A: 1}, // #16151f, the app background
 		AssetServer:      &assetserver.Options{Assets: assets},
 		OnStartup:        app.Startup,
 		OnShutdown:       app.Shutdown,

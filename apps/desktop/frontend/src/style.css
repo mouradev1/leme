@@ -3,13 +3,13 @@
 
 /*
  * Leme visual system (see .claude/skills/leme-ui/SKILL.md).
- * A working tool, not a landing page: graphite neutrals, one solid blue for
+ * A working tool, not a landing page: graphite neutrals, one accent color for
  * actions and selection, small radii, status colors only for status.
  * The whole UI is written against the zinc ramp + sky accent, so the palette
  * is defined here once; components keep using zinc-* / sky-* classes.
  */
 @theme {
-  /* Graphite ramp (dark theme). 950 = app background, 925 = side panels,
+  /* Neutral ramp (dark theme). 950 = app background, 925 = side panels,
      900 = inputs / raised blocks, 800 = borders and hover, 700 = strong borders. */
   --color-zinc-50: #f4f6f7;
   --color-zinc-100: #e6e9eb;
@@ -18,23 +18,23 @@
   --color-zinc-400: #959ea6;
   --color-zinc-500: #7a838b;
   --color-zinc-600: #5e666d;
-  --color-zinc-700: #474e54;
-  --color-zinc-800: #363c41;
-  --color-zinc-900: #2b3035;
-  --color-zinc-925: #24292d;
-  --color-zinc-950: #1e2225;
+--color-zinc-700: #44415c;
+--color-zinc-800: #302e44;
+--color-zinc-900: #232232;
+--color-zinc-925: #1c1b28;
+--color-zinc-950: #16151f;
 
-  /* One solid blue: buttons, links, selection, focus. */
-  --color-sky-100: #dcecf8;
-  --color-sky-200: #a9d2f1;
-  --color-sky-300: #79b8e8;
-  --color-sky-400: #55a3df;
-  --color-sky-500: #4596d4;
-  --color-sky-600: #3a8bc9;
-  --color-sky-700: #2f76ad;
-  --color-sky-800: #24577f;
-  --color-sky-900: #1b3f5c;
-  --color-sky-950: #132c41;
+  /* One accent ("sky" classes): buttons, links, selection, focus. */
+--color-sky-100: #e7e4fd;
+--color-sky-200: #d0cbfa;
+--color-sky-300: #b0a8f5;
+--color-sky-400: #968cf0;
+--color-sky-500: #7d71e6;
+--color-sky-600: #685bd1;
+--color-sky-700: #5648b3;
+--color-sky-800: #443a8a;
+--color-sky-900: #2d2663;
+--color-sky-950: #211c47;
 
   /* Small radii: panels and tables are tool surfaces, not cards. */
   --radius-sm: 2px;
@@ -58,6 +58,105 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-se
 ::-webkit-scrollbar-thumb:hover { background-color: var(--color-zinc-600); }
 ::-webkit-scrollbar-corner { background: transparent; }
 
+/* Side by side: a column is too narrow for list and panel, so the panel lies
+   over the list (close it to get the list back). */
+.dual .side-panel {
+  position: absolute; top: 0; bottom: 0; right: 0; z-index: 25; max-width: 78%;
+  box-shadow: -12px 0 24px rgb(0 0 0 / 0.35);
+}
+
+.dual .hint { display: none; }
+/* Side by side, the accent ("sky") inside a column is its cluster's color. */
+.dual {
+  --color-sky-200: color-mix(in oklab, var(--cluster) 35%, white);
+  --color-sky-300: color-mix(in oklab, var(--cluster) 50%, white);
+  --color-sky-400: color-mix(in oklab, var(--cluster) 68%, white);
+  --color-sky-500: color-mix(in oklab, var(--cluster) 88%, white);
+  --color-sky-600: var(--cluster);
+  --color-sky-700: color-mix(in oklab, var(--cluster) 85%, black);
+  --color-sky-800: color-mix(in oklab, var(--cluster) 70%, black);
+  --color-sky-900: color-mix(in oklab, var(--cluster) 45%, black);
+  --color-sky-950: color-mix(in oklab, var(--cluster) 30%, black);
+}
+:root[data-theme="light"] .dual {
+  --color-sky-200: color-mix(in oklab, var(--cluster) 60%, black);
+  --color-sky-300: color-mix(in oklab, var(--cluster) 78%, black);
+  --color-sky-400: color-mix(in oklab, var(--cluster) 92%, black);
+  --color-sky-800: color-mix(in oklab, var(--cluster) 30%, white);
+  --color-sky-900: color-mix(in oklab, var(--cluster) 14%, white);
+  --color-sky-950: color-mix(in oklab, var(--cluster) 7%, white);
+}
+
+/* ---- Color choices (Settings). The default is the @theme above (iris). ---- */
+:root[data-palette="carvao"] {
+  --color-zinc-950: #111111;
+  --color-zinc-925: #171717;
+  --color-zinc-900: #1f1f1f;
+  --color-zinc-800: #2c2c2c;
+  --color-zinc-700: #404040;
+  --color-sky-100: #fafafa;
+  --color-sky-200: #f5f5f5;
+  --color-sky-300: #e5e5e5;
+  --color-sky-400: #d4d4d4;
+  --color-sky-500: #a3a3a3;
+  --color-sky-600: #5c5c5c;
+  --color-sky-700: #525252;
+  --color-sky-800: #474747;
+  --color-sky-900: #303030;
+  --color-sky-950: #242424;
+}
+:root[data-palette="ameixa"] {
+  --color-zinc-950: #171417;
+  --color-zinc-925: #1e1a1e;
+  --color-zinc-900: #272227;
+  --color-zinc-800: #353035;
+  --color-zinc-700: #4b444b;
+  --color-sky-100: #fae5f1;
+  --color-sky-200: #f3cfe4;
+  --color-sky-300: #e7a9cd;
+  --color-sky-400: #d97fb4;
+  --color-sky-500: #c25a98;
+  --color-sky-600: #a4447d;
+  --color-sky-700: #873566;
+  --color-sky-800: #692a50;
+  --color-sky-900: #4d1f3b;
+  --color-sky-950: #35172a;
+}
+:root[data-palette="latao"] {
+  --color-zinc-950: #1a1917;
+  --color-zinc-925: #211f1c;
+  --color-zinc-900: #292723;
+  --color-zinc-800: #37342e;
+  --color-zinc-700: #4d493f;
+  --color-sky-100: #f8ecd2;
+  --color-sky-200: #f0dcb4;
+  --color-sky-300: #e3c58a;
+  --color-sky-400: #d1a85c;
+  --color-sky-500: #b98d3f;
+  --color-sky-600: #9a7230;
+  --color-sky-700: #7d5c27;
+  --color-sky-800: #62481f;
+  --color-sky-900: #453315;
+  --color-sky-950: #30240f;
+}
+:root[data-palette="azul"] {
+  --color-zinc-950: #1e2225;
+  --color-zinc-925: #24292d;
+  --color-zinc-900: #2b3035;
+  --color-zinc-800: #363c41;
+  --color-zinc-700: #474e54;
+  --color-sky-100: #dcecf8;
+  --color-sky-200: #a9d2f1;
+  --color-sky-300: #79b8e8;
+  --color-sky-400: #55a3df;
+  --color-sky-500: #4596d4;
+  --color-sky-600: #3a8bc9;
+  --color-sky-700: #2f76ad;
+  --color-sky-800: #24577f;
+  --color-sky-900: #1b3f5c;
+  --color-sky-950: #132c41;
+}
+
 /* ---- Light theme ---- */
 /* The UI is written against the zinc ramp (dark-first). Light mode remaps the
    ramp's CSS variables instead of duplicating every class: neutrals invert,
@@ -76,12 +175,12 @@ body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-se
   --color-zinc-900: oklch(96.7% 0.001 286.375);
   --color-zinc-950: oklch(98.5% 0 none);
   --color-zinc-925: #f1f1f3;
-  --color-sky-200: oklch(44.3% 0.11 240.79);
-  --color-sky-300: oklch(50% 0.134 242.749);
-  --color-sky-400: oklch(58.8% 0.158 241.966);
-  --color-sky-800: oklch(90.1% 0.058 230.902);
-  --color-sky-900: oklch(95.1% 0.026 236.824);
-  --color-sky-950: oklch(97.7% 0.013 236.62);
+  --color-sky-200: color-mix(in oklab, var(--color-sky-600) 60%, black);
+  --color-sky-300: color-mix(in oklab, var(--color-sky-600) 78%, black);
+  --color-sky-400: color-mix(in oklab, var(--color-sky-600) 92%, black);
+  --color-sky-800: color-mix(in oklab, var(--color-sky-600) 30%, white);
+  --color-sky-900: color-mix(in oklab, var(--color-sky-600) 14%, white);
+  --color-sky-950: color-mix(in oklab, var(--color-sky-600) 7%, white);
   --color-emerald-200: oklch(43.2% 0.095 166.913);
   --color-emerald-300: oklch(50.8% 0.118 165.612);
   --color-emerald-400: oklch(59.6% 0.145 163.225);

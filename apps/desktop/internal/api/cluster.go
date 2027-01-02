@@ -12,6 +12,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"leme/internal/cluster"
@@ -152,8 +153,14 @@ func (a *ClusterAPI) Namespaces(name string) ([]string, error) {
 	ctx, cancel := reqCtx(s)
 	defer cancel()
 	l, err := s.Kube.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
-	if err != nil {
+	// Without permission to list namespaces, the context's own one is all
+	// there is. Any other failure is an error: answering with that single
+	// namespace would pass for the real list.
+	if apierrors.IsForbidden(err) {
 		return []string{s.DefaultNamespace()}, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	out := make([]string, 0, len(l.Items))
 	for _, n := range l.Items {

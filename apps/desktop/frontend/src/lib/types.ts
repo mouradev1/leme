@@ -76,6 +76,7 @@ export type View =
   | { type: 'overview' }
   | { type: 'helm' }
   | { type: 'portforwards' }
+  | { type: 'sizing' }
   | { type: 'resource'; kind: resources.Kind }
   | { type: 'dock'; id: string } // a dock stream (logs/terminal) shown in a main-area pane
 

@@ -21,6 +21,7 @@ import { loadMonaco, type MonacoApi } from '@/lib/monaco'
 import { monacoTheme } from '@/lib/theme'
 import { errMsg } from '@/lib/bridge'
 import Icon from './Icon.vue'
+import { render, TEMPLATES, type Template } from '@/lib/templates'
 
 const props = defineProps<{
   cluster: string
@@ -30,7 +31,7 @@ const props = defineProps<{
   initialYaml?: string
   kindName?: string // e.g. "Pod", shown in the toolbar
 }>()
-const emit = defineEmits<{ close: []; applied: [yaml: string]; dirty: [dirty: boolean] }>()
+const emit = defineEmits<{ close: []; applied: [yaml: string, warnings: string]; dirty: [dirty: boolean]; template: [kind: string] }>()
 
 const host = ref<HTMLElement | null>(null)
 const mode = ref<'edit' | 'diff'>('edit')
@@ -106,6 +107,10 @@ onMounted(async () => {
     message.value = { kind: 'err', text: errMsg(e) }
     return ''
   })
+  if (!props.name) {
+    const ns = /^ {2}namespace: *(\S+)/m.exec(live)?.[1] ?? 'default'
+    picked.value = TEMPLATES.find((x) => render(x, ns) === live)?.id ?? ''
+  }
   model = monaco.editor.createModel(live, 'yaml')
   model.updateOptions({ tabSize: 2, insertSpaces: true })
   model.onDidChangeContent(() => {
@@ -182,13 +187,37 @@ async function apply(closeAfter = false) {
     message.value = warnings?.length
       ? { kind: 'warn', text: tr('Aplicado.') + '\n' + warnings.join('\n') }
       : { kind: 'ok', text: tr('Aplicado.') }
-    emit('applied', result)
-    if (closeAfter && !warnings?.length) emit('close') // warnings stay visible until read
+    // Closing takes the message bar with it: the warnings go along to the app.
+    emit('applied', result, closeAfter ? (warnings ?? []).join('\n') : '')
+    if (closeAfter) emit('close')
   } catch (e) {
     message.value = { kind: 'err', text: errMsg(e) }
   } finally {
     busy.value = false
   }
+}
+
+// New resource: start from an example. Typed changes are never dropped unasked.
+const picked = ref('')
+const pending = ref<Template | null>(null)
+function pick(e: Event) {
+  const select = e.target as HTMLSelectElement
+  const x = TEMPLATES.find((t) => t.id === select.value)
+  select.value = picked.value // stays on the old one until the example is in
+  if (!x) return
+  if (dirty.value) pending.value = x
+  else useTemplate(x)
+}
+function useTemplate(x: Template) {
+  const ns = /^ {2}namespace: *(\S+)/m.exec(model.getValue())?.[1] ?? 'default'
+  pending.value = null
+  picked.value = x.id
+  live = render(x, ns)
+  model.setValue(live)
+  dirty.value = false
+  message.value = null
+  if (mode.value === 'diff') showEditor()
+  emit('template', x.kind)
 }
 
 async function reload() {
@@ -211,9 +240,16 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex h-full flex-col bg-zinc-950">
     <!-- One toolbar: what is being edited, editor tools, then the actions -->
-    <div class="flex h-10 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-zinc-800 px-3 text-xs whitespace-nowrap">
-      <span v-if="kindName" class="chip"><span class="text-zinc-500">{{ tr('Tipo') }}</span>{{ kindName }}</span>
-      <span class="chip max-w-80" :title="name ?? tr('Novo recurso')"><span class="text-zinc-500">{{ tr('Nome') }}</span><span class="truncate">{{ name ?? tr('Novo recurso') }}</span></span>
+    <div class="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-b border-zinc-800 px-3 py-1 text-xs whitespace-nowrap">
+      <label v-if="!name" class="chip">
+        <span class="text-zinc-500">{{ tr('Modelo') }}</span>
+        <select :value="picked" class="max-w-56 cursor-pointer bg-zinc-900 outline-none" :disabled="busy" @change="pick">
+          <option value="" disabled>{{ kindName || tr('Escolher') }}</option>
+          <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ tr(t.label) }}</option>
+        </select>
+      </label>
+      <span v-else-if="kindName" class="chip"><span class="text-zinc-500">{{ tr('Tipo') }}</span>{{ kindName }}</span>
+      <span v-if="name" class="chip max-w-80" :title="name"><span class="text-zinc-500">{{ tr('Nome') }}</span><span class="truncate">{{ name }}</span></span>
       <span v-if="namespace" class="chip"><span class="text-zinc-500">Namespace</span>{{ namespace }}</span>
 
       <span class="mx-1 h-4 w-px shrink-0 bg-zinc-800" />
@@ -234,7 +270,8 @@ onBeforeUnmount(() => {
         <button class="seg" :class="mode === 'diff' && 'seg-on'" :disabled="busy" :title="tr('Comparar com o que o servidor gravaria (dry-run)')" @click="mode !== 'diff' && showDiff()">{{ tr('Diff') }}</button>
       </div>
 
-      <span class="ml-auto" />
+      <!-- Actions stay together and drop to a second row when narrow -->
+      <div class="ml-auto flex shrink-0 items-center gap-1.5">
       <span v-if="dirty" class="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-amber-300">
         <span class="h-1.5 w-1.5 rounded-full bg-amber-400" /> {{ tr('não salvo') }}
       </span>
@@ -252,6 +289,13 @@ onBeforeUnmount(() => {
           :disabled="busy" :title="tr('Aplica e fecha a aba')" @click="apply(true)"
         >{{ armed && armedClose ? tr('Confirmar em produção') : tr('Aplicar e fechar') }}</button>
       </template>
+      </div>
+    </div>
+
+    <div v-if="pending" class="flex flex-wrap items-center gap-3 border-b border-amber-900/60 bg-amber-950/40 px-4 py-2 text-xs text-amber-200">
+      {{ tr('Trocar pelo modelo "{a}"? O que você escreveu será substituído.', { a: tr(pending.label) }) }}
+      <button class="ml-auto rounded-md px-2.5 py-1 text-zinc-300 hover:bg-zinc-800" @click="pending = null">{{ tr('Cancelar') }}</button>
+      <button class="rounded-md bg-sky-600 px-2.5 py-1 font-medium text-white hover:bg-sky-500" @click="useTemplate(pending)">{{ tr('Substituir') }}</button>
     </div>
 
     <!-- Unsaved-changes guard -->

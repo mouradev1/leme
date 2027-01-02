@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -46,7 +47,11 @@ func (a *PortForwardAPI) ServicePorts(cluster, namespace, name string) ([]Servic
 	}
 	out := make([]ServicePort, 0, len(svc.Spec.Ports))
 	for _, p := range svc.Spec.Ports {
-		out = append(out, ServicePort{Name: p.Name, Port: p.Port, TargetPort: p.TargetPort.String(), Protocol: string(p.Protocol)})
+		target := p.TargetPort.String()
+		if target == "" || target == "0" {
+			target = strconv.Itoa(int(p.Port)) // targetPort defaults to port
+		}
+		out = append(out, ServicePort{Name: p.Name, Port: p.Port, TargetPort: target, Protocol: string(p.Protocol)})
 	}
 	return out, nil
 }

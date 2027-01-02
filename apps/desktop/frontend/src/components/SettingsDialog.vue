@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import { Prefs, SetNodeShell, SetUpdateCheck } from '../../wailsjs/go/api/AppAPI'
 import { errMsg } from '@/lib/bridge'
 import { lang, tr, type Lang } from '@/lib/i18n'
+import { PALETTES, palette } from '@/lib/theme'
 import { zoom, zoomIn, zoomOut, zoomReset, ZOOM_MAX, ZOOM_MIN } from '@/lib/zoom'
 
 const emit = defineEmits<{ close: [] }>()
@@ -40,7 +41,7 @@ async function saveShell() {
 
 <template>
   <div class="fixed inset-0 z-50 grid place-items-center bg-black/60" @click.self="emit('close')">
-    <div class="w-[520px] max-w-[94vw] rounded-xl border border-zinc-800 bg-zinc-900 text-sm shadow-2xl">
+    <div class="max-h-[92vh] w-[520px] max-w-[94vw] overflow-auto rounded-xl border border-zinc-800 bg-zinc-900 text-sm shadow-2xl">
       <div class="flex items-center border-b border-zinc-800 px-4 py-3">
         <h2 class="font-semibold text-zinc-100">{{ tr('Ajustes') }}</h2>
         <button class="ml-auto rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100" @click="emit('close')">{{ tr('Fechar') }}</button>
@@ -56,6 +57,20 @@ async function saveShell() {
             >{{ l }}</button>
           </div>
           <p class="text-zinc-500">{{ tr('O idioma do sistema é usado na primeira vez.') }}</p>
+        </section>
+
+        <section class="grid gap-2">
+          <h3 class="text-xs font-semibold text-zinc-500">{{ tr('Cor') }}</h3>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="p in PALETTES" :key="p.id" :aria-pressed="palette === p.id"
+              class="flex items-center gap-2 rounded-md border py-1.5 pr-3 pl-2" :class="palette === p.id ? 'border-sky-600 bg-sky-500/15 text-sky-200' : 'border-zinc-800 text-zinc-300 hover:border-zinc-600'"
+              @click="palette = p.id"
+            >
+              <span class="grid h-4 w-4 place-items-center rounded-sm border border-zinc-700" :style="{ background: p.swatch[0] }"><span class="h-2 w-2 rounded-sm" :style="{ background: p.swatch[1] }" /></span>
+              {{ tr(p.label) }}
+            </button>
+          </div>
         </section>
 
         <section class="grid gap-2">

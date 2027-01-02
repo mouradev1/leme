@@ -62,8 +62,7 @@ function onAux(e: MouseEvent, id: string) {
 
 <template>
   <div
-    class="flex h-9 shrink-0 items-center gap-0.5 overflow-x-auto border-b px-1.5 text-xs [scrollbar-width:none]"
-    :class="focused ? 'border-sky-700/60 bg-zinc-900/70' : 'border-zinc-800 bg-zinc-925'"
+    class="flex h-9 shrink-0 items-center overflow-x-auto overflow-y-hidden bg-zinc-925 px-1.5 text-xs shadow-[inset_0_-1px_0_var(--color-zinc-800)] [scrollbar-width:none]"
     @dragover="onDragOverStrip" @dragleave.self="dropAt = null" @drop="onDrop"
     @dblclick.self="emit('new')"
   >
@@ -75,8 +74,9 @@ function onAux(e: MouseEvent, id: string) {
       <span v-if="dropAt === i" class="h-5 w-0.5 shrink-0 rounded bg-sky-400" />
       <button
         draggable="true"
-        class="group flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-md px-2.5"
-        :class="t.id === active ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'"
+        class="group flex h-9 max-w-52 shrink-0 items-center gap-1.5 border-x border-t-2 px-3"
+        :class="t.id !== active ? 'border-transparent text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200'
+          : ['border-x-zinc-800 bg-zinc-950 text-zinc-100', focused ? 'border-t-sky-500' : 'border-t-zinc-600']"
         :title="label(t).sub ? `${label(t).title} · ${label(t).sub}` : label(t).title"
         @click="emit('select', t.id)" @auxclick="onAux($event, t.id)" @mousedown.middle.prevent
         @contextmenu.prevent="emit('menu', $event, t.id)"
