@@ -12,6 +12,10 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Helm 3 does not compile against a newer Kubernetes minor until Helm
+      # itself moves to it: upgrade k8s.io/* and helm together, by hand.
+      - dependency-name: "k8s.io/*"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /apps/desktop/frontend
     schedule: { interval: weekly }
